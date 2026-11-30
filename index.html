@@ -118,6 +118,41 @@
     border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 44px; cursor: pointer;
     display: grid; place-items: center; }
 
+  /* ===== Telefon od znajomego ===== */
+  .card.call .cring { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .card.call .ctalk { display: none; flex-direction: column; gap: 9px; }
+  .card.call.talking .cring { display: none; }
+  .card.call.talking .ctalk { display: flex; }
+  .cbig { width: 112px; height: 112px; border-radius: 50%; font-size: 58px; display: grid; place-items: center;
+    border: 3px solid #fff; margin-bottom: 8px; animation: ringPulse 1.4s infinite; }
+  @keyframes ringPulse { from { box-shadow: 0 0 0 0 rgba(255,255,255,.5) } to { box-shadow: 0 0 0 30px rgba(255,255,255,0) } }
+  .cname { font-size: 30px; font-weight: 800; }
+  .cstat { color: var(--muted); font-size: 16px; }
+  .cbtns { display: flex; gap: 64px; justify-content: center; margin-top: 40px; }
+  .cbtns small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .cbtn { width: 72px; height: 72px; border-radius: 50%; border: 0; font-size: 30px; cursor: pointer; display: grid; place-items: center; }
+  .cbtn.acc { background: #34c77b; animation: callShake 1.2s infinite; }
+  .cbtn.dec { background: #ff3b30; transform: rotate(135deg); }
+  @keyframes callShake { 0%, 50%, 100% { transform: rotate(0) } 10%, 30% { transform: rotate(-14deg) } 20%, 40% { transform: rotate(14deg) } }
+  .card.call.talking .ctalk { max-height: 100%; }
+  .cbub { min-height: 0; flex: 1 1 auto; overflow: hidden; justify-content: flex-end;   /* za mało miejsca: starsze dymki chowają się u góry */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px); mask-image: linear-gradient(to bottom, transparent, #000 18px); }
+  .cbub .bubble { flex: none; }
+  .call .bubble .bpl { filter: blur(6px); cursor: pointer; transition: filter .2s; }
+  .call .bubble .bpl.shown, .call.hint .bubble .bpl { filter: none; }
+  .cq { font-size: 15px; color: var(--muted); min-height: 18px; }
+  .copts .opt { padding: 11px 14px; font-size: 16px; }
+  .copts .tr { display: none; font-size: 13px; font-weight: 500; opacity: .75; margin-top: 2px; }
+  .call.hint .copts .tr { display: block; }
+  .ctools { display: flex; gap: 8px; justify-content: center; }
+  .ctool { border: 0; border-radius: 999px; padding: 9px 12px; white-space: nowrap; background: rgba(255,255,255,.16); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ctool.rec { background: #ff3b30; animation: ringPulse 1s infinite; }
+  .ctool.hang { background: #ff3b30; padding: 9px 16px; font-size: 18px; }
+  .call.hint .ctool.hint { background: rgba(255,255,255,.34); }
+  .call .feedback { margin-top: 0; min-height: 0; font-size: 14.5px; }
+  .call .feedback:empty { display: none; }
+
   /* ===== Quiz ===== */
   .q-prompt { font-size: 18px; color: var(--muted); margin-bottom: 10px; }
   .q-word { font-size: clamp(32px, 9vw, 48px); font-weight: 800; margin-bottom: 26px; word-break: break-word; }
@@ -1093,6 +1128,134 @@ const VIDEOS = [
 ];
 
 /* Autorzy postów (fikcyjne postacie) */
+/* ===== Telefony od znajomych: co kilka rolek ktoś dzwoni i pyta o proste rzeczy =====
+   req = słowo, które musisz znać; kroki: q = co mówi dzwoniący, opts = twoje odpowiedzi
+   (ok = pasuje, re = reakcja dzwoniącego, why = wyjaśnienie złej odpowiedzi; fast/slow = tempo mowy).
+   Każde zdanie po portugalsku potrzebuje nagrania: node tools/call_audio.mjs + tools/gen_audio.py */
+const CL = (pt, pl, en, more) => Object.assign({ pt, pl, en }, more);
+const CALLS = [
+  { id: 'c-ola', who: 'ines', name: 'Inês', req: 'ola:4', bg: ['#1d4f8b', '#0b1d3d'], steps: [
+    { q: CL('Olá! É a Inês. Tudo bem?', 'Cześć! Tu Inês. Co słychać?', 'Hi! It’s Inês. How are you?'), opts: [
+      CL('Tudo bem! E tu?', 'Wszystko dobrze! A u ciebie?', 'All good! And you?', { ok: 1, re: CL('Tudo ótimo, obrigada!', 'Świetnie, dzięki!', 'Great, thanks!') }),
+      CL('Muito prazer.', 'Bardzo mi miło.', 'Nice to meet you.', { why: ['To mówisz przy poznaniu kogoś. Inês już znasz 😄', 'You say that when you meet someone new. You already know Inês 😄'] }),
+      CL('De nada.', 'Nie ma za co.', 'You’re welcome.') ] },
+    { q: CL('Olha, tenho de ir. Até logo!', 'Słuchaj, muszę lecieć. Na razie!', 'Listen, I have to go. See you!'), opts: [
+      CL('Até logo!', 'Na razie!', 'See you!', { ok: 1 }),
+      CL('Adeus!', 'Pa!', 'Bye!', { ok: 1 }),
+      CL('Tudo bem?', 'Co słychać?', 'How are you?', { why: ['Inês się żegna, a ty pytasz, co słychać 😄', 'Inês is saying goodbye and you ask how she is 😄'] }) ] },
+  ] },
+  { id: 'c-obrigado', who: 'tiago', name: 'Tiago', req: 'obrigado:6', bg: ['#8a3b12', '#3a1505'], steps: [
+    { q: CL('Olá! É o Tiago. Tudo bem?', 'Cześć! Tu Tiago. Co słychać?', 'Hi! It’s Tiago. How are you?'), opts: [
+      CL('Tudo bem, e tu?', 'Dobrze, a u ciebie?', 'Fine, and you?', { ok: 1, re: CL('Tudo bem!', 'Dobrze!', 'Fine!') }),
+      CL('Desculpe.', 'Przepraszam.', 'Sorry.'),
+      CL('Até logo!', 'Na razie!', 'See you!', { why: ['Dopiero zaczęliście rozmowę 😄', 'The call has only just started 😄'] }) ] },
+    { q: CL('Queres vir à praia hoje?', 'Chcesz przyjść dziś na plażę?', 'Want to come to the beach today?'), opts: [
+      CL('Sim, obrigado!', 'Tak, dzięki!', 'Yes, thanks!', { ok: 1, re: CL('Boa!', 'Super!', 'Great!') }),
+      CL('Não, obrigado.', 'Nie, dzięki.', 'No, thanks.', { ok: 1, re: CL('Está bem, fica para a próxima.', 'Okej, to następnym razem.', 'OK, next time then.') }),
+      CL('De nada.', 'Nie ma za co.', 'You’re welcome.', { why: ['„De nada” to odpowiedź na „obrigado”, a Tiago o coś pyta.', '“De nada” answers “obrigado”, but Tiago is asking you something.'] }) ] },
+    { q: CL('Então, até logo!', 'No to na razie!', 'See you later, then!'), opts: [
+      CL('Até logo!', 'Na razie!', 'See you!', { ok: 1 }),
+      CL('Por favor.', 'Proszę.', 'Please.'),
+      CL('Com licença.', 'Przepraszam, przepuść.', 'Excuse me.') ] },
+  ] },
+  { id: 'c-eu', who: 'marta', name: 'Marta', req: 'eu:6', bg: ['#5a2a7a', '#25103a'], steps: [
+    { q: CL('Olá! Sou a Marta, amiga da Inês.', 'Cześć! Jestem Marta, koleżanka Inês.', 'Hi! I’m Marta, Inês’s friend.'), opts: [
+      CL('Olá! Muito prazer.', 'Cześć! Bardzo mi miło.', 'Hi! Nice to meet you.', { ok: 1, re: CL('Igualmente!', 'Wzajemnie!', 'Likewise!') }),
+      CL('De nada.', 'Nie ma za co.', 'You’re welcome.'),
+      CL('Até logo!', 'Na razie!', 'See you!') ] },
+    { q: CL('És de onde?', 'Skąd jesteś?', 'Where are you from?'), opts: [
+      CL('Sou da Polónia.', 'Jestem z Polski.', 'I’m from Poland.', { ok: 1, re: CL('Da Polónia? Que fixe!', 'Z Polski? Super!', 'From Poland? Cool!') }),
+      CL('Não, obrigado.', 'Nie, dzięki.', 'No, thanks.'),
+      CL('Tudo bem.', 'Wszystko dobrze.', 'All good.', { why: ['Marta pyta, skąd jesteś: „Sou da…”.', 'Marta asks where you’re from: “Sou da…”.'] }) ] },
+    { q: CL('Falas português?', 'Mówisz po portugalsku?', 'Do you speak Portuguese?'), opts: [
+      CL('Estou a aprender português.', 'Uczę się portugalskiego.', 'I’m learning Portuguese.', { ok: 1, re: CL('Muito bem! Beijinhos, até logo!', 'Brawo! Buziaki, na razie!', 'Well done! Kisses, see you!') }),
+      CL('Sou da Polónia.', 'Jestem z Polski.', 'I’m from Poland.'),
+      CL('Muito prazer.', 'Bardzo mi miło.', 'Nice to meet you.') ] },
+  ] },
+  { id: 'c-ser', who: 'tiago', name: 'Tiago', req: 'ser:8', bg: ['#5a1f5a', '#260a26'], steps: [
+    { q: CL('Olá! Onde estás?', 'Cześć! Gdzie jesteś?', 'Hi! Where are you?'), opts: [
+      CL('Estou em Lisboa.', 'Jestem w Lizbonie.', 'I’m in Lisbon.', { ok: 1, re: CL('Em Lisboa? Eu também!', 'W Lizbonie? Ja też!', 'In Lisbon? Me too!') }),
+      CL('Sou da Polónia.', 'Jestem z Polski.', 'I’m from Poland.', { why: ['Gdzie jesteś teraz → „estou”. „Sou” mówi, skąd pochodzisz.', 'Where you are now → “estou”. “Sou” says where you’re from.'] }),
+      CL('Tudo bem.', 'Wszystko dobrze.', 'All good.') ] },
+    { q: CL('E estás bem?', 'A dobrze się czujesz?', 'And are you OK?'), opts: [
+      CL('Estou bem, obrigado.', 'Dobrze, dziękuję.', 'I’m fine, thanks.', { ok: 1, re: CL('Ainda bem! Até logo!', 'To dobrze! Na razie!', 'Glad to hear! See you!') }),
+      CL('Sou bem.', '„Jestem dobrze”, ale złym czasownikiem', '“I am well”, but with the wrong verb', { why: ['Samopoczucie się zmienia, więc „estou bem”, nie „sou bem”.', 'How you feel changes, so “estou bem”, not “sou bem”.'] }),
+      CL('De nada.', 'Nie ma za co.', 'You’re welcome.') ] },
+  ] },
+  { id: 'c-help', who: 'ines', name: 'Inês', req: 'help:1', bg: ['#7a3a1f', '#33150a'], steps: [
+    { q: CL('Olá! Olha, amanhã vamos jantar ao restaurante novo na Baixa, queres vir connosco?', 'Cześć! Słuchaj, jutro idziemy na kolację do nowej restauracji w Baixa, chcesz iść z nami?', 'Hi! Listen, tomorrow we’re having dinner at the new restaurant in Baixa, want to come with us?', { fast: 1 }), opts: [
+      CL('Mais devagar, por favor.', 'Wolniej, proszę.', 'Slower, please.', { ok: 1, re: CL('Desculpa! Amanhã. Jantar. Queres vir?', 'Sorry! Jutro. Kolacja. Chcesz iść?', 'Sorry! Tomorrow. Dinner. Want to come?', { slow: 1 }) }),
+      CL('Pode repetir, por favor?', 'Może pani powtórzyć?', 'Could you repeat, please?', { ok: 1, re: CL('Desculpa! Amanhã. Jantar. Queres vir?', 'Sorry! Jutro. Kolacja. Chcesz iść?', 'Sorry! Tomorrow. Dinner. Want to come?', { slow: 1 }) }),
+      CL('Muito prazer.', 'Bardzo mi miło.', 'Nice to meet you.', { why: ['Nie zrozumiałeś? Śmiało poproś: „Mais devagar, por favor”.', 'Didn’t catch it? Just ask: “Mais devagar, por favor”.'] }) ] },
+    { q: CL('Então? Queres vir?', 'No i? Chcesz iść?', 'So? Want to come?'), opts: [
+      CL('Sim, obrigado!', 'Tak, dzięki!', 'Yes, thanks!', { ok: 1, re: CL('Boa! Até amanhã!', 'Super! Do jutra!', 'Great! See you tomorrow!') }),
+      CL('Não sei.', 'Nie wiem.', 'I don’t know.', { ok: 1, re: CL('Está bem, depois dizes. Beijinhos!', 'Okej, dasz znać. Buziaki!', 'OK, let me know. Kisses!') }),
+      CL('Desculpe.', 'Przepraszam.', 'Sorry.') ] },
+  ] },
+  { id: 'c-cafe', who: 'ines', name: 'Inês', req: 'cafe:7', bg: ['#6a4a12', '#2a1c05'], steps: [
+    { q: CL('Olá! Estou na pastelaria. Queres alguma coisa?', 'Cześć! Jestem w cukierni. Chcesz coś?', 'Hi! I’m at the pastry shop. Want anything?'), opts: [
+      CL('Queria um café, por favor.', 'Poproszę kawę.', 'I’d like a coffee, please.', { ok: 1, re: CL('Um café. Ok!', 'Kawa. Okej!', 'A coffee. OK!') }),
+      CL('Um galão, por favor.', 'Galão, proszę.', 'A galão, please.', { ok: 1, re: CL('Um galão. Ok!', 'Galão. Okej!', 'A galão. OK!') }),
+      CL('A conta, por favor.', 'Rachunek, proszę.', 'The bill, please.', { why: ['O rachunek prosisz kelnera na koniec, nie koleżankę 😄', 'You ask the waiter for the bill at the end, not your friend 😄'] }) ] },
+    { q: CL('E um pastel de nata?', 'A pastel de nata?', 'And a pastel de nata?'), opts: [
+      CL('Sim, obrigado!', 'Tak, dzięki!', 'Yes, thanks!', { ok: 1, re: CL('Perfeito. Até já!', 'Super. Zaraz będę!', 'Perfect. See you soon!') }),
+      CL('Quanto custa?', 'Ile kosztuje?', 'How much is it?', { ok: 1, re: CL('Um euro e trinta. Não faz mal, eu pago! Até já!', 'Euro trzydzieści. Nieważne, ja płacę! Zaraz będę!', 'One euro thirty. Don’t worry, I’ll pay! See you soon!') }),
+      CL('Muito prazer.', 'Bardzo mi miło.', 'Nice to meet you.') ] },
+  ] },
+  { id: 'c-city', who: 'tiago', name: 'Tiago', req: 'city:7', bg: ['#125a7a', '#062636'], steps: [
+    { q: CL('Olá! Já estou no centro. Onde fica o café?', 'Cześć! Jestem już w centrum. Gdzie jest ta kawiarnia?', 'Hi! I’m in the centre now. Where’s the café?'), opts: [
+      CL('Em frente, depois à esquerda.', 'Prosto, potem w lewo.', 'Straight ahead, then left.', { ok: 1, re: CL('À esquerda. Perfeito!', 'W lewo. Super!', 'Left. Perfect!') }),
+      CL('À direita.', 'W prawo.', 'On the right.', { ok: 1, re: CL('À direita. Obrigado!', 'W prawo. Dzięki!', 'Right. Thanks!') }),
+      CL('O comboio.', 'Pociąg.', 'The train.') ] },
+    { q: CL('E tu, onde estás?', 'A ty, gdzie jesteś?', 'And you, where are you?'), opts: [
+      CL('Estou na praia.', 'Jestem na plaży.', 'I’m at the beach.', { ok: 1, re: CL('Na praia? Que inveja! Até já!', 'Na plaży? Zazdroszczę! Do zobaczenia!', 'At the beach? I’m jealous! See you soon!') }),
+      CL('Sou da praia.', 'Jestem z plaży.', 'I’m from the beach.', { why: ['Gdzie jesteś teraz → „estou”, nie „sou”.', 'Where you are now → “estou”, not “sou”.'] }),
+      CL('Uma mesa para dois.', 'Stolik dla dwóch.', 'A table for two.') ] },
+  ] },
+  { id: 'c-future', who: 'ines', name: 'Inês', req: 'future:1', bg: ['#1a5a4a', '#08281f'], steps: [
+    { q: CL('Olá! O que vais fazer amanhã?', 'Cześć! Co będziesz robić jutro?', 'Hi! What are you doing tomorrow?'), opts: [
+      CL('Vou à praia.', 'Idę na plażę.', 'I’m going to the beach.', { ok: 1, re: CL('Que bom!', 'Fajnie!', 'Nice!') }),
+      CL('Vou ficar em casa.', 'Zostanę w domu.', 'I’m staying at home.', { ok: 1, re: CL('Que aborrecido!', 'Nudy!', 'How boring!') }),
+      CL('Fui à praia.', 'Byłem na plaży.', 'I went to the beach.', { why: ['„Fui” to przeszłość (byłem). O jutrze mówisz „vou”.', '“Fui” is the past (I went). For tomorrow say “vou”.'] }) ] },
+    { q: CL('Vamos jantar juntos?', 'Zjemy razem kolację?', 'Shall we have dinner together?'), opts: [
+      CL('Sim, vamos!', 'Tak, chodźmy!', 'Yes, let’s!', { ok: 1, re: CL('Boa!', 'Super!', 'Great!') }),
+      CL('Comi.', 'Zjadłem.', 'I ate.', { why: ['„Comi” = zjadłem (już). Inês pyta o jutro.', '“Comi” = I ate (already). Inês is asking about tomorrow.'] }),
+      CL('Ontem.', 'Wczoraj.', 'Yesterday.') ] },
+    { q: CL('A que horas?', 'O której?', 'What time?'), opts: [
+      CL('Às oito.', 'O ósmej.', 'At eight.', { ok: 1, re: CL('Às oito, perfeito. Beijinhos!', 'O ósmej, super. Buziaki!', 'At eight, perfect. Kisses!') }),
+      CL('Às sete.', 'O siódmej.', 'At seven.', { ok: 1, re: CL('Às sete, perfeito. Beijinhos!', 'O siódmej, super. Buziaki!', 'At seven, perfect. Kisses!') }),
+      CL('Amanhã.', 'Jutro.', 'Tomorrow.', { why: ['Pyta o godzinę: „às” + liczba, np. „às oito”.', 'She asks for the time: “às” + number, e.g. “às oito”.'] }) ] },
+  ] },
+  { id: 'c-past', who: 'tiago', name: 'Tiago', req: 'past:7', bg: ['#6a3a1a', '#2e1608'], steps: [
+    { q: CL('Olá! Então, ontem foste ao restaurante?', 'Cześć! No i jak, byłeś wczoraj w restauracji?', 'Hi! So, did you go to the restaurant yesterday?'), opts: [
+      CL('Sim, fui.', 'Tak, byłem.', 'Yes, I went.', { ok: 1, re: CL('Boa!', 'Super!', 'Great!') }),
+      CL('Sim, vou.', 'Tak, idę.', 'Yes, I’m going.', { why: ['„Ontem” = wczoraj, więc przeszłość: „fui”.', '“Ontem” = yesterday, so the past: “fui”.'] }),
+      CL('Sou da Polónia.', 'Jestem z Polski.', 'I’m from Poland.') ] },
+    { q: CL('E gostaste?', 'I jak, smakowało?', 'And did you like it?'), opts: [
+      CL('Gostei muito!', 'Bardzo mi smakowało!', 'I loved it!', { ok: 1, re: CL('Que bom!', 'Fajnie!', 'Nice!') }),
+      CL('Não gostei.', 'Nie smakowało mi.', 'I didn’t like it.', { ok: 1, re: CL('A sério? Que pena.', 'Serio? Szkoda.', 'Really? What a pity.') }),
+      CL('Bebi.', 'Wypiłem.', 'I drank.') ] },
+    { q: CL('Foi caro?', 'Było drogo?', 'Was it expensive?'), opts: [
+      CL('Não, foi barato.', 'Nie, było tanio.', 'No, it was cheap.', { ok: 1, re: CL('Ótimo! Tenho de ir lá. Até logo!', 'Super! Muszę tam pójść. Na razie!', 'Great! I have to go there. See you!') }),
+      CL('Sim, foi caro.', 'Tak, było drogo.', 'Yes, it was expensive.', { ok: 1, re: CL('Pois, Lisboa está cara. Até logo!', 'No tak, Lizbona jest droga. Na razie!', 'Yeah, Lisbon is pricey. See you!') }),
+      CL('Às oito.', 'O ósmej.', 'At eight.') ] },
+  ] },
+  { id: 'c-pharmacy', who: 'ines', name: 'Inês', req: 'pharmacy:5', bg: ['#1a6a4a', '#08301f'], steps: [
+    { q: CL('Olá! Vamos à praia hoje?', 'Cześć! Idziemy dziś na plażę?', 'Hi! Shall we go to the beach today?'), opts: [
+      CL('Hoje não. Tenho febre.', 'Dziś nie. Mam gorączkę.', 'Not today. I have a fever.', { ok: 1, re: CL('Oh, coitado!', 'Och, biedaku!', 'Oh, poor you!') }),
+      CL('Hoje não. Dói-me a garganta.', 'Dziś nie. Boli mnie gardło.', 'Not today. My throat hurts.', { ok: 1, re: CL('Oh, coitado!', 'Och, biedaku!', 'Oh, poor you!') }),
+      CL('Sim, fui.', 'Tak, byłem.', 'Yes, I went.') ] },
+    { q: CL('Precisas de alguma coisa?', 'Potrzebujesz czegoś?', 'Do you need anything?'), opts: [
+      CL('Preciso de ir à farmácia.', 'Muszę iść do apteki.', 'I need to go to the pharmacy.', { ok: 1, re: CL('A farmácia fica ao lado do café. Melhoras!', 'Apteka jest obok kawiarni. Zdrowiej!', 'The pharmacy is next to the café. Get well!') }),
+      CL('Socorro!', 'Ratunku!', 'Help!', { why: ['„Socorro!” krzyczysz tylko w nagłym wypadku 😄', 'You only shout “Socorro!” in an emergency 😄'] }),
+      CL('A conta, por favor.', 'Rachunek, proszę.', 'The bill, please.') ] },
+  ] },
+];
+/* Odebranie telefonu: zawsze pierwszy krok rozmowy */
+const CALL_PICKUP = [CL('Estou?', 'Halo?', 'Hello?', { ok: 1 }), CL('Sim?', 'Tak?', 'Yes?', { ok: 1 })];
+const CALL_PICKUP_BAD = [CL('Adeus!', 'Pa!', 'Bye!'), CL('De nada.', 'Nie ma za co.', 'You’re welcome.'), CL('Muito prazer.', 'Bardzo mi miło.', 'Nice to meet you.')];
+const CALL_HUH = [CL('Hã? Como?', 'Hę? Że co?', 'Huh? What?'), CL('Desculpa?', 'Słucham?', 'Sorry?')];
+
 const AUTHORS = {
   app:   { h: 'scroll.pt', av: '🇵🇹', c: '#0a8f5a' },
   ines:  { h: 'ines.lisboa', av: '👩🏻', c: '#e5487a' },
@@ -1245,6 +1408,15 @@ const T = {
     ytEn: '· wyjaśnienia po angielsku',
     ttsTap: 'Dotknij ekranu raz, żeby włączyć lektora 🔊',
     hearTag: 'Ze słuchu', qHear: 'Co słyszysz? Wybierz znaczenie. 🐢 = wolniej',
+    callTag: 'Połączenie', callIncoming: 'dzwoni…', callAccept: 'Odbierz', callDecline: 'Odrzuć',
+    callPickup: 'Odbierasz. Co mówisz?', callYour: 'Co odpowiesz?', callMic: 'Powiedz', callHint: 'Tłumaczenie',
+    callHang: 'Rozłącz', callListening: 'Słucham…', callEnded: 'Rozmowa zakończona', callHungUp: 'Rozłączono',
+    callAgain: '↻ Zadzwoń jeszcze raz', callDone: 'Pogadane! 🎉', callSaid: '🎤 Powiedziane na głos!',
+    callMissed: n => `Nieodebrane od: ${n}. Oddzwoni za chwilę 📞`,
+    callHeard: s => `Rozpoznano: „${s}”. Spróbuj jeszcze raz albo wybierz odpowiedź.`,
+    callNoMic: 'Brak dostępu do mikrofonu. Wybierz odpowiedź palcem.',
+    callPickNote: 'W Portugalii telefon odbiera się słowem „Estou?” (dosłownie „jestem?”) albo „Sim?”.',
+    capCall: n => `📞 ${n} dzwoni pogadać. Odbierzesz?`,
     voiceFiles: 'Lektor: nagrania, portugalski z Portugalii 🇵🇹',
     voiceTest: 'Test głosu', voiceInfo: v => `Głos lektora: ${v}`, noVoicesAtAll: 'Telefon nie zgłasza żadnych głosów.',
     ttsFail: 'Telefon nie odtworzył głosu. Sprawdź głośność i czy nie jest włączony tryb cichy.',
@@ -1319,6 +1491,15 @@ const T = {
     ytEn: '',
     ttsTap: 'Tap the screen once to turn on the narrator 🔊',
     hearTag: 'By ear', qHear: 'What do you hear? Pick the meaning. 🐢 = slower',
+    callTag: 'Call', callIncoming: 'calling…', callAccept: 'Answer', callDecline: 'Decline',
+    callPickup: 'You pick up. What do you say?', callYour: 'What do you answer?', callMic: 'Say it', callHint: 'Translation',
+    callHang: 'Hang up', callListening: 'Listening…', callEnded: 'Call ended', callHungUp: 'You hung up',
+    callAgain: '↻ Call again', callDone: 'Nice chat! 🎉', callSaid: '🎤 Said out loud!',
+    callMissed: n => `Missed call from ${n}. They’ll call back soon 📞`,
+    callHeard: s => `Heard: “${s}”. Try again or tap an answer.`,
+    callNoMic: 'No microphone access. Tap an answer instead.',
+    callPickNote: 'In Portugal you answer the phone with “Estou?” (literally “I am?”) or “Sim?”.',
+    capCall: n => `📞 ${n} is calling for a chat. Will you pick up?`,
     voiceFiles: 'Narrator: recordings, European Portuguese 🇵🇹',
     voiceTest: 'Voice test', voiceInfo: v => `Narrator voice: ${v}`, noVoicesAtAll: 'The phone reports no voices at all.',
     ttsFail: 'The phone didn’t play the voice. Check the volume and that silent mode is off.',
@@ -1805,7 +1986,7 @@ const SEED_COMMENTS = [
 function seedComments(c) {
   if (c.type === 'ask' && !c.done) return [];                // nie zdradzamy odpowiedzi przed próbą
   if (!c.seeds) {
-    const key = (c.item && (c.item.id || c.item.pt)) || (c.video && c.video.id) || (c.unit && c.unit.title) || c.type;
+    const key = (c.item && (c.item.id || c.item.pt)) || (c.video && c.video.id) || (c.call && c.call.id) || (c.unit && c.unit.title) || c.type;
     const h = hash(key + 'cm'), n = 2 + h % 2, list = [];
     for (let i = 0; i < n; i++) list.push(SEED_COMMENTS[(h + i * 3) % SEED_COMMENTS.length]);
     if (c.item && c.item.ex && c.type !== 'sentence') list.unshift({ u: 'ines.lisboa', pt: c.item.ex[0], pl: c.item.ex[1], en: c.item.ex[2], ex: true });
@@ -2008,6 +2189,18 @@ let sinceQuiz = 0;
 let nextChestAt = 10;
 let nextVideoAt = 6;
 const shownVideos = new Set();
+let nextCallAt = 7, missedCall = null;    // telefon od znajomego co 8–12 kart
+const shownCalls = new Set();
+function nextCallCard() {
+  if (cardNo < nextCallAt) return null;
+  const avail = CALLS.filter(k => S.learned.includes(k.req) && !shownCalls.has(k.id));
+  if (!avail.length) return null;
+  nextCallAt = cardNo + 8 + Math.floor(Math.random() * 5);
+  const fresh = avail.filter(k => !(S.calls || []).includes(k.id));
+  const k = avail.find(x => x.id === missedCall) || (fresh.length ? fresh[fresh.length - 1] : pick(avail));   // najpierw nieodebrany, potem najnowsza rozmowa
+  missedCall = null; shownCalls.add(k.id);
+  return { type: 'call', call: k };
+}
 
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -2098,6 +2291,7 @@ function nextCard() {
   // 1b') jednorazowa zachęta do instalacji (po ~25 obejrzanych kartach, jeśli nie jest zainstalowana)
   if (!S.installAsked && S.seen >= 25 && !isStandalone()) { S.installAsked = true; save(); return { type: 'install', unit: { emoji: '📲', title: '', bg: ['#1d3b8b', '#0b163a'] } }; }
   // 1c') Short z YouTube co 9–13 kart, gdy znasz już słowa z jego tematu
+  const cl = nextCallCard(); if (cl) return cl;
   const sh = nextShortCard(); if (sh) return sh;
   // 1d) rzadka karta z małą szansą
   const rareLeft = RARES.filter(r => !S.rares.includes(r.pt));
@@ -2168,7 +2362,7 @@ function speakTTS(text, pitch, onend) {
    Liczby i inne złożenia składamy z klocków (trezentos + e + quarenta + e + sete).
    Gdy brakuje nagrania, awaryjnie mówi syntezator telefonu (speakTTS).
    ========================================================= */
-const AUDIO_KEYS = new Set('a10dhjz,a10h7da,a11bbfi,a11ie98,a11kn1c,a12500c,a12vemm,a149tr6,a14c6om,a14f6kx,a14s496,a15rwll,a16at83,a17oui9,a17tkqx,a18aga,a19548,a19gfy5,a19rnzb,a19ug5e,a19ugjc,a1a0jo2,a1b33l9,a1b3v26,a1b45df,a1baj4e,a1bc5oa,a1bd0c8,a1bkqn,a1ca8p5,a1cbz6,a1d2kbq,a1hfux,a1in4,a1isa,a1jvno,a1kaguf,a1kd0dw,a1nbm54,a1pc4,a1pfyrr,a1rcq,a1s1fhr,a1s1n,a1s53,a1ssh,a1su4,a1tv382,a1u1,a1u66,a1u7lh,a1u7zq,a1uik,a1ut424,a1xz,a20ldxo,a20lrk,a211xjf,a2149h,a2183u,a21gdfx,a23kzg,a23l8j,a23wr,a24kp3,a24nt,a272gbh,a2823s,a2bf4,a2nk0az,a2o70yf,a2sr6ec,a2sxy8t,a2t,a2vs,a2vsix,a2vtuc,a313tsa,a3c28pk,a3hfpu,a3jllnz,a3jmfot,a3k6qvz,a3kjmnd,a3ndsji,a3pubjp,a3tr5jp,a3umvuc,a403kt3,a43pvfx,a473lke,a48bh3t,a4a9gdd,a4dqerp,a4gg90d,a4mi8fa,a4ueqza,a4vin34,a4z48fb,a595ekz,a5jqosg,a5kjj6n,a5koqbn,a5qfl7n,a5vnnq3,a5xzwwe,a5yly5x,a605aj9,a62imve,a62xeou,a636adl,a65ar15,a68o4lq,a6a2jqa,a6asyck,a6eacoa,a6eesy,a6ezia7,a6fw1hc,a6kkcgb,a6l7fge,a6n6fl7,a6paana,a6qwjy5,a6subtw,a77gtto,a7a1ls5,a7o40em,a7oe5wv,a7szfy3,a7xnwlx,a7z383,a822ufx,a868uf3,a8jk9mw,a8jrvz,a8z4yhk,a91t27b,a95zv7z,a971gb1,a973qqs,a9f5mrp,a9if0b7,a9kkegk,a9ouz2v,a9t62zr,aa147ul,aa41ca9,aa7076f,aaf74wi,aaivcu0,aaj1d0,aak6xq4,aascxlh,aaw06cs,aazrq8g,ab2iz1i,ab3c7tg,ab3sie2,ab4q7aj,ab5f8rn,ab6j049,ab8fl73,abnfv6t,abrwi5x,abvjqpa,abwyo0h,abxon6q,aby9gmk,ac52mtl,acekajf,acgbsu6,acgfo3h,acjk8aj,acl7tu,acmo5d6,acs325p,acuxpv9,aczilws,ad3uia9,ad84219,adbkh7z,addr4g8,adj1ew2,advmhhh,adxxlxr,ady72ql,adygxdo,adyqno7,ae2q68m,ae4b3sb,ae6lun1,ae738vb,aeb9yk0,aebn1sq,aed4s9p,aeeamnb,aeszkyd,aewhtfk,af2amao,af2nw4x,af5enop,af7oplf,af8d0g3,af902j9,afc2zp7,afckym,affts8i,afftshl,afhtdx9,afmwle8,afmza7p,aforft8,afowffw,afqm9uq,afsew0h,afstnuh,afxp92b,ag9mu47,agayhs5,agkk6li,agn8t0b,agwexz1,ah7rtf0,ah7t0az,ahfusu,ahj11cl,ahj85b3,ahl5f1q,ahtr4ye,ahvbo5,ahw3zns,ahwits1,ahwre9p,ahx9crj,ai3acdc,ai6u8er,aikxd90,ailfgq3,ainu7d9,air2t2i,aj0jypd,aj0nghb,aj441td,aj4le64,aj4zty2,aj5k39v,ajcao0e,ajiq1ek,ajjoxzy,ajlt5j4,ajo2j07,ajslajy,ajt8pc4,ajyjwfa,ak4d7ko,ak4hxxe,ak7epzj,ak7wmir,akc24ny,akc8d09,akdvj48,akek9bl,akiitvp,akmx4pc,akpn4zn,akutk1l,akzpc64,al70nm1,al74ead,al8ag0e,al9907q,alasf32,alc6kof,ale0ou2,alelcwk,alhrk9y,alzs0pz,am1km6c,am3qoli,am7rdug,amc7qgz,amcwzx8,amdqpm0,amek372,amfl4fo,amgh11y,amjp29d,amlkbae,amqp0fh,amrrcly,amz8w11,an2wdd5,an3kjy0,an4x4i,an8h5vs,an9p6qd,ana8rpt,anbrpto,andzgrn,ang06o5,angol2g,anivwru,ano0ac4,ano4etw,anxzh6w,anzaic0,anzonn7,ao1gqne,ao4ymrg,aoahqt3,aoao4k2,aoapr42,aoaqls0,aoejqkv,aoi6lfz,aomsngb,aoqve07,aotaudr,aov5xn1,aovr9oz,aowicjh,aoy7onn,ap41zvt,ap4xt0k,ap5z8xr,ap6vt8w,ap8f54j,apch4j0,apef7hz,apelqqt,apmrtsq,apnzaiv,app21ht,aprmv7a,apuz3am,apzv98k,aq2b06e,aq9ms5v,aq9ny00,aqeuwp8,aqmucvl,aqu12jl,ardntcq,argiikb,arhrigb,ariuszd,arjd6xw,arjd8bq,arkbr7n,arl3fs8,arma8h,armeheh,arov8mm,ars48op,ars48rw,arvyv2c,as07mm1,as14kr0,as7dkd3,as7dw2r,as8v2mg,asb7pkw,asbv1ou,asd8e44,asj65to,asj78gc,aspzrct,at3j6u2,at47sv5,at573ii,at7q3do,at806qn,atalqcb,atb32al,atckphw,atjp5uj,atnpiwi,atp79o5,atva15j,atxg5uh,au3h9y9,au3immc,au4el7m,au8cj0i,aubtznt,audcj1d,aufdoy1,aull7a8,aunjlci,auqz1fs,auu9ttj,auu9twi,auu9wiq,auv8j9f,auzbhkf,av2oweo,av4c260,av7zmum,av8klg3,avbi649,avbiirs,avejgy4,avm9zz1,avoz2c0,avwlep0,avzuzl2,aw2wzmb,aw8pkg2,awbt433,awcru69,awhna9g,awoil0l,awojmsp,awqbqec,awu3o0n,awu44zc,awysj3e,awzmumg,ax2f04q,ax5b6au,axdhmvx,axem2f5,axg2t2q,axheeu1,axhia7i,axhohnn,axry5kc,ay8d0ij,ay90mj2,ay9r15c,ayb5g9w,aye0qzn,aygnai1,aygw66s,ayh2q89,ayhgkoi,ayjr6s7,aysf75u,ayzo3oy,az2jpat,az880nh,az8skyz,azdc7v1,azdey61,aze31xi,azenzeh,azhr38k,azkog3'.split(','));
+const AUDIO_KEYS = new Set('a10dhjz,a10h7da,a11bbfi,a11ie98,a11kn1c,a12500c,a12501w,a12vemm,a12veo6,a149tr6,a14c6om,a14f6kx,a14s496,a15rwll,a16at83,a17oui9,a17tkqx,a18aga,a18hsd,a19548,a19gfy5,a19rnzb,a19ug5e,a19ugjc,a1a0jo2,a1b33l9,a1b3v26,a1b45df,a1baj4e,a1bc5oa,a1bd0c8,a1bkqn,a1ca8p5,a1cbz6,a1chr30,a1d2kbq,a1hfux,a1in4,a1isa,a1j8fc,a1jvno,a1kaguf,a1kd0dw,a1lay44,a1lt1fl,a1nbm54,a1pc4,a1pfyrr,a1rcq,a1s1fhr,a1s1n,a1s53,a1ssh,a1su4,a1tv382,a1u1,a1u66,a1u7lh,a1u7zq,a1uik,a1ut424,a1xz,a20ldxo,a20lrk,a211xjf,a2149h,a2183u,a21gdfx,a21jlp9,a23kzg,a23l8j,a23wr,a24kp3,a24nt,a272gbh,a2823s,a2bf4,a2nk0az,a2o70yf,a2sr6ec,a2sxy8t,a2t,a2vs,a2vsix,a2vtuc,a313tsa,a3c28pk,a3hfpu,a3jllnz,a3jmfot,a3k6qvz,a3kjmnd,a3ndsji,a3or3bq,a3pubjp,a3tr5jp,a3umvuc,a403kt3,a42sh6m,a43pvfx,a44ytms,a46j3cl,a473lke,a48bh3t,a4a9gdd,a4dqerp,a4gg90d,a4mi8fa,a4naj1g,a4p5rcq,a4ueqza,a4vin34,a4z48fb,a55cz9x,a595ekz,a5bwu8e,a5dbjge,a5jqosg,a5kjj6n,a5knzgo,a5koqbn,a5qfl7n,a5vnnq3,a5xzwwe,a5yly5x,a605aj9,a62imve,a62xeou,a636adl,a65ar15,a67lnm5,a68o4lq,a69f105,a69gr4y,a6a2jqa,a6asyck,a6bldbo,a6eacoa,a6eesy,a6ezia7,a6fw1hc,a6kkcgb,a6l7fge,a6n6fl7,a6paana,a6qwjy5,a6subtw,a74sqp8,a77gtto,a7a1ls5,a7o40em,a7oe5wv,a7om701,a7szfy3,a7xnwlx,a7z383,a81snyw,a822ufx,a868uf3,a896ih8,a8ejzji,a8jk9mw,a8jrvz,a8mt04,a8rtbhu,a8xr916,a8z4yhk,a90pifz,a91t27b,a95zv7z,a971gb1,a973qqs,a9f3jkg,a9f5mrp,a9frb8c,a9if0b7,a9kkegk,a9ouz2v,a9rerze,a9t62zr,a9zr96t,aa147ul,aa41ca9,aa7076f,aaf74wi,aaiu1uc,aaivcu0,aaj1d0,aak6xq4,aak8jmx,aal6lyq,aascxlh,aaw06cs,aazrq8g,ab2iz1i,ab3c7tg,ab3sie2,ab4q7aj,ab5f8rn,ab6j049,ab8fl73,abf380t,abnfv6t,abrwi5x,abt0q8z,abvjqpa,abwyo0h,abxon6q,aby9gmk,abzdwdw,ac52mtl,acekajf,acf027q,acgbsu6,acgfo3h,acjk8aj,acl7tu,acmo5d6,acrh2ii,acs325p,acuxpv9,aczilws,ad1b5f3,ad1b5i2,ad3uia9,ad84219,adbkh7z,addr4g8,adj1ew2,adsbnps,advmhhh,adxxlxr,ady72ql,adygxdo,adyqno7,ae2q68m,ae4b3sb,ae6lun1,ae738vb,ae8aekd,aeb9yk0,aebn1sq,aed4s9p,aeeamnb,aengcop,aeszkyd,aeuy17j,aewhtfk,af2amao,af2nw4x,af5enop,af7oplf,af8d0g3,af902j9,afc2zp7,afckym,afcl1ky,afevwhl,affts8i,afftshl,afhhvdq,afhtdx9,afmwle8,afmza7p,aforft8,afowffw,afqm9uq,afsew0h,afstnuh,afw4fkl,afxp92b,ag9mu47,agayhs5,agkk6li,agn8t0b,agno191,agwexz1,ah7rtf0,ah7t0az,ahfusu,ahhi54,ahj11cl,ahj85b3,ahl5f1q,ahov78n,ahtr4ye,ahvbo5,ahw3zns,ahwits1,ahwre9p,ahx9crj,ai3acdc,ai6u8er,aihqls,aikxd90,ailfgq3,ain4xxz,ainu7d9,aiqhx8a,air2t2i,aj0jypd,aj0nghb,aj441td,aj4le64,aj4zty2,aj5k39v,aj6w91s,ajcao0e,aje3c0i,ajhle2o,ajiq1ek,ajjoxzy,ajlt5j4,ajo2j07,ajslajy,ajt8pc4,ajxhwyx,ajyjwfa,ak4d7ko,ak4hxxe,ak7epzj,ak7wmir,akc24ny,akc8d09,akdvj48,akek9bl,akiitvp,akmx4pc,akpn4zn,akutk1l,akzpc64,al3sraq,al70nm1,al74ead,al8ag01,al8ag0e,al9907q,alasf32,alc6kof,ale0ou2,alelcwk,alf8q0r,alhrk9y,alok50d,alzs0pz,am1km6c,am3qoli,am7rdug,amc7qgz,amcwzx8,amdqpm0,amek372,amfl4fo,amgh11y,amgl1fs,amh29d2,amjp29d,amlkbae,amqp0fh,amrrcly,amtcxym,amx6les,amz8w11,an2wdd5,an3kjy0,an4x4i,an8h5vs,an9p6qd,ana8rpt,anbrpto,andzgrn,ang06o5,angol2g,anivwru,ano0ac4,ano4etw,anwewq8,anxzh6w,anzaic0,anzonn7,ao1gqne,ao4ymrg,aoahqt3,aoao4k2,aoapr42,aoaqls0,aoejqkv,aofj7r5,aoi6lfz,aomsngb,aoqve07,aotaudr,aov5xn1,aovr9oz,aowicjh,aoy7onn,ap41zvt,ap4xt0k,ap5z8xr,ap6vt8w,ap8f54j,apch4j0,apef7hz,apelqqt,apmrtsq,apnzaiv,app21ht,aprmv7a,apuz3am,apzv98k,aq2b06e,aq9ms5v,aq9ny00,aqeuwp8,aqiljg0,aqmucvl,aqpjbt,aqu12jl,aqveo4c,ardntcq,argiikb,arhrigb,ariuszd,arjd6xw,arjd8bq,arkbr7n,arl3fs8,arma8h,armeheh,arov8mm,ars48op,ars48rw,arv3fgj,arvyv2c,as07mm1,as14kr0,as7dkd3,as7dw2r,as7g2bp,as8v2mg,asaaf15,asb7pkw,asbv1ou,asd8e44,asj65to,asj78gc,asp3nl7,aspzrct,at3j6u2,at47sv5,at573ii,at7q3do,at806qn,at8xcz7,atalqcb,atb32al,atckphw,atjp5uj,atkk1cf,atnpiwi,atp79o5,atva15j,atxg5uh,au3h9y9,au3immc,au3sv55,au4el7m,au8cj0i,aubtznt,audcj1d,aufdoy1,aull7a8,aunjlci,auqz1fs,auu9ttj,auu9twi,auu9wiq,auv8j9f,auzbhkf,av2oweo,av4c260,av7zmum,av8klg3,avbi649,avbiirs,avejgy4,avm9zz1,avoz2c0,avvybjj,avwlep0,avzuzl2,aw2wzmb,aw5vvp6,aw8pkg2,awbt433,awcru69,awhna9g,awoil0l,awojmsp,awqbqec,awu3o0n,awu3o14,awu3o1h,awu44zc,awysj3e,awzmumg,ax2f04q,ax5b6au,ax95prc,axdhmvx,axem2f5,axg2t2q,axheeu1,axhia7i,axhohnn,axibuqe,axijuzk,axkksnp,axm4kpp,axry5kc,ay8d0ij,ay90mj2,ay9r15c,ayb5g9w,ayd9lsz,aye0qzn,ayehat8,ayej475,aygnai1,aygw66s,ayh2q89,ayhgkoi,ayhgp2r,ayjr6s7,aylg30g,aysf75u,ayv68e0,ayzo3oy,az038xh,az2jpat,az880nh,az8skyz,azc8b43,azcieqp,azdc7v1,azdey61,aze31xi,azenzeh,azhr38k,azkog3'.split(','));
 const audioKey = text => 'a' + hash(text.replace(/…/g, '').trim()).toString(36);
 const player = new Audio(); player.preload = 'auto';
 let playToken = 0;
@@ -2237,6 +2431,7 @@ function render(c) { return decorate(renderInner(c), c); }
 /* ===== Opakowanie w "post": autor, podpis, polubienia ===== */
 function authorFor(c) {
   if (c.type === 'video') return AUTHORS[c.video.author];
+  if (c.type === 'call') return AUTHORS[c.call.who];
   if (c.type === 'yt') return { h: c.short.ch, av: '▶️', c: '#cc0000', ext: true };
   if (c.type === 'quiz') return AUTHORS.rui;
   if (c.type === 'tip') return AUTHORS.tiago;
@@ -2265,13 +2460,14 @@ function caption(c) {
     case 'rare': return t('capRare');
     case 'video': return esc(listOf(c.video, 'caption')) + ` <span class="hash">${t('tagVideo')}</span>`;
     case 'chest': return t('capChest');
+    case 'call': return t('capCall')(esc(c.call.name));
     case 'done': return t('capDone')(esc(titleOf(c.unit)));
     default: return t('capIntro')(esc(titleOf(c.unit))) + ' ' + c.unit.emoji;
   }
 }
 function decorate(el, c) {
   const a = authorFor(c);
-  const key = (c.item && (c.item.id || c.item.pt)) || (c.video && c.video.id) || (c.unit && c.unit.title) || '';
+  const key = (c.item && (c.item.id || c.item.pt)) || (c.video && c.video.id) || (c.call && c.call.id) || (c.unit && c.unit.title) || '';
   const base = a.ext ? 0 : 120 + hash(key + c.type) % 9000;   // stała "liczba polubień"; przy cudzych filmach bez zmyślonych liczb
   if (c.ago === undefined) c.ago = Math.floor(Math.random() * 6);
   const isLearn = c.type === 'learn' || c.type === 'sentence';
@@ -2458,6 +2654,7 @@ function renderInner(c) {
   el.className = 'card';
   if (c.type === 'video') return renderVideo(el, c);
   if (c.type === 'yt') return renderShort(el, c);
+  if (c.type === 'call') return renderCall(el, c);
   const unit = c.unit || c.item.unit;
   el.style.background = bg(unit);
   el.dataset.unit = `${unit.emoji} ${titleOf(unit)}`;
@@ -2638,6 +2835,190 @@ function answer(el, c, i) {
     speak(c.kind === 'hear' ? c.item.ex[0] : c.item.pt, 1, null, c.kind === 'hear' ? .85 : 1);
   }
   save();
+}
+
+/* ===== Telefon od znajomego: dzwoni, odbierasz, odpowiadasz palcem albo głosem ===== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const FEMALE = { ines: 1, marta: 1 };
+function renderCall(el, c) {
+  const k = c.call, a = AUTHORS[k.who];
+  const callerPitch = FEMALE[k.who] ? 1.3 : .85, mePitch = FEMALE[k.who] ? .85 : 1.3;   // dwa różne "głosy"
+  el.classList.add('call'); el.style.background = bg(k); el._card = c;
+  el.dataset.unit = '📞 ' + t('callTag');
+  el.innerHTML = `<div class="cring">
+      <div class="cbig" style="background:${a.c}">${a.av}</div>
+      <div class="cname">${esc(k.name)}</div><div class="cstat">${t('callIncoming')}</div>
+      <div class="cbtns">
+        <div><button class="cbtn dec" aria-label="${t('callDecline')}">📞</button><small>${t('callDecline')}</small></div>
+        <div><button class="cbtn acc" aria-label="${t('callAccept')}">📞</button><small>${t('callAccept')}</small></div>
+      </div></div>
+    <div class="ctalk">
+      <div class="bubbles cbub"></div>
+      <div class="cq"></div>
+      <div class="opts copts"></div>
+      <div class="ctools">
+        ${SR ? `<button class="ctool mic">🎤 ${t('callMic')}</button>` : ''}
+        <button class="ctool hint">🇵🇱 ${t('callHint')}</button>
+        <button class="ctool hang" aria-label="${t('callHang')}">📞</button>
+      </div>
+      <div class="feedback"></div>
+    </div>`;
+  if (isEn()) el.querySelector('.ctool.hint').textContent = '🇬🇧 ' + t('callHint');
+  const $ = s => el.querySelector(s);
+  const bubbles = $('.cbub'), opts = $('.copts'), fb = $('.feedback'), cq = $('.cq');
+  if (!c.st) c.st = 'ring';
+  let ringT = null, clockT = null, sayT = null, queue = [], after = null, tok = 0;
+
+  const paint = () => { el.classList.toggle('talking', c.st !== 'ring' && c.st !== 'missed'); };
+  const dur = () => { const s = Math.floor((Date.now() - c.t0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const clock = () => {                      // imię i czas rozmowy w górnym pasku, jak w telefonie
+    el.dataset.unit = `📞 ${k.name} · ${dur()}`;
+    if (el._active) document.getElementById('unitLabel').textContent = el.dataset.unit;
+  };
+  function ringOnce() {
+    if (S.sound && AC) [[880, 0, .3], [660, .35, .3], [880, .9, .3], [660, 1.25, .3]].forEach(x => tone(x[0], x[1], x[2], 'sine', .12));
+    buzz([400, 200, 400]);
+  }
+  function startRing() { if (ringT || c.st !== 'ring') return; ringOnce(); ringT = setInterval(ringOnce, 2600); }
+  function stopRing() { clearInterval(ringT); ringT = null; try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} }
+
+  function bubble(line, mine) {
+    const b = document.createElement('div');
+    b.className = 'bubble ' + (mine ? 'B' : 'A');
+    b.innerHTML = `<div class="bpt">${esc(line.pt)}</div><div class="bpl">${esc(tr(line))}</div>`;
+    b.querySelector('.bpl').onclick = e => { e.stopPropagation(); e.currentTarget.classList.add('shown'); };
+    bubbles.appendChild(b);
+    while (bubbles.children.length > 2) bubbles.firstChild.remove();
+  }
+  /* Kolejka wypowiedzi: dymek pojawia się, gdy lektor zaczyna mówić; po zjechaniu z karty reszta pokazuje się od razu */
+  function say(items, then) { queue = items; after = then; tok++; run(tok); }
+  function run(my) {
+    if (my !== tok) return;
+    clearTimeout(sayT);
+    if (!queue.length) { const f = after; after = null; if (f) f(); return; }
+    const it = queue.shift(); bubble(it.line, it.mine);
+    if (!S.sound || !el._active) return run(my);
+    let done = false;
+    const next = () => { if (done || my !== tok) return; done = true; clearTimeout(sayT); sayT = setTimeout(() => run(my), 250); };
+    speak(it.line.pt, it.mine ? mePitch : callerPitch, next, it.line.fast ? 1.15 : it.line.slow ? .8 : 1);
+    sayT = setTimeout(next, 2500 + it.line.pt.length * 95);       // zapas, gdyby lektor nie zadziałał
+  }
+  function flush() { tok++; clearTimeout(sayT); queue.forEach(it => bubble(it.line, it.mine)); queue = []; const f = after; after = null; if (f) f(); }
+
+  function stepOpts(i) {
+    if (!c.order) c.order = {};
+    if (!c.order[i]) c.order[i] = i < 0 ? shuffle([...CALL_PICKUP, pick(CALL_PICKUP_BAD)]) : shuffle(k.steps[i].opts);
+    return c.order[i];
+  }
+  function showOpts() {
+    const list = stepOpts(c.i);
+    cq.textContent = c.i < 0 ? t('callPickup') : t('callYour');
+    opts.innerHTML = list.map((o, j) => `<button class="opt" data-j="${j}">${esc(o.pt)}<span class="tr">${esc(tr(o))}</span></button>`).join('');
+    opts.querySelectorAll('.opt').forEach(b => b.onclick = e => { e.stopPropagation(); choose(+b.dataset.j, false); });
+    el.classList.add('cask');
+  }
+  function ask(i) {
+    c.i = i; c.miss = false; fb.textContent = ''; opts.innerHTML = ''; cq.textContent = ''; el.classList.remove('cask');
+    if (i < 0) return showOpts();
+    say([{ line: k.steps[i].q }], showOpts);
+  }
+  function choose(j, byVoice) {
+    if (c.st !== 'talk' || !el.classList.contains('cask')) return;
+    const o = stepOpts(c.i)[j], btn = opts.children[j];
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top;
+    if (!o.ok) {
+      btn.classList.add('bad'); btn.disabled = true; c.miss = true;
+      sfx('bad'); buzz([30, 40, 30]);
+      fb.textContent = o.why ? (isEn() ? o.why[1] : o.why[0]) : '';
+      say([{ line: o, mine: true }, { line: pick(CALL_HUH) }], null);
+      if (c.i < 0) fb.textContent = t('callPickNote');
+      return;
+    }
+    el.classList.remove('cask');
+    opts.querySelectorAll('.opt').forEach(b => b.disabled = true); btn.classList.add('ok');
+    const gain = (c.miss ? 3 : 6) + (byVoice ? 4 : 0); c.xp = (c.xp || 0) + gain;
+    addXP(gain, x, y); burst(x, y, byVoice ? 30 : 14); sfx('ok'); buzz(15);
+    fb.textContent = byVoice ? t('callSaid') : (c.i < 0 && !(S.calls || []).length ? t('callPickNote') : '');
+    const last = c.i === k.steps.length - 1;
+    const lines = [];
+    if (!byVoice) lines.push({ line: o, mine: true });             // swoją kwestię słyszysz od lektora, chyba że powiedziałeś ją sam
+    else bubble(o, true);
+    if (o.re) lines.push({ line: o.re });
+    setTimeout(() => {
+      if (c.st !== 'talk') return;
+      opts.innerHTML = ''; cq.textContent = '';
+      say(lines, () => last ? finish(true) : ask(c.i + 1));
+    }, 600);
+  }
+  function finish(ok) {
+    c.st = 'end'; clearInterval(clockT); stopRing();
+    if (S.sound && AC) [[480, 0, .15], [480, .25, .15], [480, .5, .15]].forEach(x => tone(x[0], x[1], x[2], 'sine', .1));
+    el.classList.remove('cask'); opts.innerHTML = ''; $('.ctools').style.display = 'none';
+    cq.textContent = `${ok ? t('callEnded') : t('callHungUp')} · ${dur()}`; el.dataset.unit = '📞 ' + k.name;
+    if (ok) {
+      if (!S.calls) S.calls = [];
+      if (!S.calls.includes(k.id)) S.calls.push(k.id);
+      const x = innerWidth / 2, y = innerHeight * .45;
+      addXP(15, x, y); burst(x, y, 60, true); sfx('combo'); c.xp = (c.xp || 0) + 15;
+      fb.innerHTML = `${t('callDone')} <span class="boost">+${c.xp} XP</span>`;
+      save();
+    }
+    const again = document.createElement('button'); again.className = 'ask-cta'; again.textContent = t('callAgain');
+    again.onclick = e => { e.stopPropagation(); again.remove(); restart(); };
+    fb.after(again);
+  }
+  function restart() {
+    bubbles.innerHTML = ''; fb.textContent = ''; c.order = null; c.xp = 0; $('.ctools').style.display = '';
+    accept();
+  }
+  function accept() {
+    stopRing(); c.st = 'talk'; c.t0 = Date.now(); paint();
+    clock(); clockT = setInterval(clock, 1000);
+    ask(-1);
+  }
+  function decline() {
+    stopRing(); c.st = 'missed';
+    $('.cstat').textContent = '❌ ' + t('callDecline');
+    el.querySelector('.cbtns').style.visibility = 'hidden';
+    missedCall = k.id; shownCalls.delete(k.id); nextCallAt = Math.min(nextCallAt, cardNo + 4);
+    toast(t('callMissed')(k.name));
+  }
+
+  /* Mikrofon: rozpoznawanie mowy pt-PT, dopasowanie do najbliższej odpowiedzi (toleruje akcenty i drobne błędy) */
+  function listen(btn) {
+    if (!el.classList.contains('cask') || btn.classList.contains('rec')) return;
+    stopSpeech();
+    let rec; try { rec = new SR(); } catch (e) { return; }
+    rec.lang = 'pt-PT'; rec.interimResults = false; rec.maxAlternatives = 5;
+    btn.classList.add('rec'); btn.textContent = '🎤 ' + t('callListening');
+    const reset = () => { btn.classList.remove('rec'); btn.textContent = '🎤 ' + t('callMic'); };
+    rec.onresult = e => {
+      const heard = [...e.results[0]].map(r => r.transcript);
+      const list = stepOpts(c.i);
+      let best = -1, score = 0;
+      heard.forEach(h => list.forEach((o, j) => {
+        if (opts.children[j] && opts.children[j].disabled) return;
+        const a = deacc(normTxt(h)), b = deacc(normTxt(o.pt));
+        const sim = 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+        if (sim > score) { score = sim; best = j; }
+      }));
+      if (best >= 0 && score >= .6) choose(best, true);
+      else fb.textContent = t('callHeard')(heard[0] || '…');
+    };
+    rec.onerror = e => { reset(); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast(t('callNoMic')); };
+    rec.onend = reset;
+    try { rec.start(); } catch (e) { reset(); }
+  }
+
+  $('.cbtn.acc').onclick = e => { e.stopPropagation(); accept(); };
+  $('.cbtn.dec').onclick = e => { e.stopPropagation(); decline(); };
+  $('.ctool.hang').onclick = e => { e.stopPropagation(); if (c.st === 'talk') { tok++; clearTimeout(sayT); queue = []; after = null; stopSpeech(); finish(false); } };
+  $('.ctool.hint').onclick = e => { e.stopPropagation(); el.classList.toggle('hint'); };
+  if (SR) $('.ctool.mic').onclick = e => { e.stopPropagation(); listen(e.currentTarget); };
+  c.play = () => { if (c.st === 'ring') startRing(); };
+  c.stop = () => { stopRing(); if (queue.length || after) { flush(); } stopSpeech(); };
+  paint();
+  return el;
 }
 
 /* ===== Skrzynka z losową nagrodą ===== */
@@ -2908,7 +3289,7 @@ document.querySelector('#sheet .sheet-form').onsubmit = e => {
 function startFeed() {
   stopSpeech();
   feed.innerHTML = ''; cardNo = 0; reviewQueue.length = 0; sinceQuiz = 0;
-  nextChestAt = 10; nextVideoAt = 6; shownVideos.clear(); nextShortAt = 8; shownShorts.clear();
+  nextChestAt = 10; nextVideoAt = 6; shownVideos.clear(); nextCallAt = 7; missedCall = null; shownCalls.clear(); nextShortAt = 8; shownShorts.clear();
   paintSound(); paintLang(); paintStats();
   document.getElementById('unitLabel').textContent = t('start');
   syncPlan(); startDay(); paintDay(); ensureBuffer(); feed.scrollTop = 0;

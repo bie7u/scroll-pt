@@ -14,6 +14,11 @@ Nauka portugalskiego (europejskiego, pt-PT) od zera w formie przewijanego feedu,
   podświetlone, wiersz odtwarza nagranie „eu quero”), wzór końcówek -ar/-er na początku działu i quiz „nós + ter = ?”
 - liczby jako system: ściągi z zasadami + karty „złóż liczbę z klocków” + quiz z losowymi liczbami 1–1000
 - słuchanie: karty „Ze słuchu” (całe zdanie bez tekstu, tempo ×1,12, 🐢 ×0,75), scenki w tempie ulicy (`fast: true`)
+- telefony od znajomych: co 8–12 kart dzwoni Inês, Tiago albo Marta i pyta o proste rzeczy (`CALLS` w `index.html`).
+  Odbierasz („Estou?”), słuchasz i odpowiadasz, wybierając zdanie albo mówiąc je do mikrofonu (rozpoznawanie mowy pt-PT
+  w przeglądarce, za głos dodatkowe XP). Zła odpowiedź = „Hã? Como?” i krótkie wyjaśnienie. Rozmowa pojawia się dopiero,
+  gdy znasz słowo z jej `req`. Nagrania nowych zdań: `node tools/call_audio.js lista.json && python3 tools/gen_audio.py
+  lista.json audio && node tools/call_audio.js --keys`
 - system powtórek (przegródki): powtórki na dziś przed nowym materiałem, limit nowych słówek dziennie (domyślnie 10)
 - powtórki w komentarzach: wpisujesz odpowiedź po portugalsku, sprawdzanie toleruje brak akcentów i literówki
 - XP, combo, streak, cel dnia, skrzynki z nagrodami, rzadkie karty
