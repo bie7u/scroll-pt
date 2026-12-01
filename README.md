@@ -19,6 +19,11 @@ Nauka portugalskiego (europejskiego, pt-PT) od zera w formie przewijanego feedu,
   a gotowe odpowiedzi są ukryte do 💡. Cisza → „Estás aí?”, „pode repetir / mais devagar / como?” albo 🐢 → powtórka
   wolniej. Za odpowiedź z głowy najwięcej XP. Bez mikrofonu odpowiadasz palcem. Głos brzmi jak w słuchawce (filtr pasma
   telefonicznego i cichy szum linii). Rozmowa pojawia się dopiero, gdy znasz słowo z jej `req`.
+- lektor: Telma (ElevenLabs, akcent z Portugalii) czyta słówka, zdania, odmianę i liczby (`audio/telma/<klucz>.mp3`,
+  lista `NARR_KEYS`). Scenki-filmiki mają dwa głosy: osoba A = Rodrigo, osoba B = Telma (`SCENE_VOICES`). Stare nagrania
+  gTTS w `audio/` zostają jako zapas, gdy nowe się nie wczyta. Nowe teksty: w konsoli przeglądarki
+  `copy(JSON.stringify(narrMissing()))` → zapisz do pliku → `python3 tools/gen_el.py plik.json` → `node tools/call_audio.js --keys`
+  (najpierw nagranie gTTS: `narrMissing()` bierze tylko teksty, które już mają nagranie w `audio/`)
 - głosy postaci w rozmowach: ElevenLabs, akcent z Portugalii (Inês = Claudia, Marta = Telma, Tiago = Rodrigo,
   ty = Paulo; `CALL_VOICES` w `index.html`, identyfikatory w `tools/gen_el.py`). Pliki w `audio/call/`. Klucz API
   w `~/.config/elevenlabs/key`, nigdy w repozytorium. Po dodaniu kwestii:

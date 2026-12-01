@@ -1,6 +1,6 @@
 # Nagrania głosami postaci z ElevenLabs (portugalski z Portugalii).
 # Użycie: python3 tools/gen_el.py lista.json   (lista z: node tools/call_audio.js --el lista.json)
-# Klucz API: ~/.config/elevenlabs/key (poza repozytorium). Pliki: audio/call/<głos>-<klucz>.mp3
+# Klucz API: ~/.config/elevenlabs/key (poza repozytorium). Pliki: audio/<dir>/<file>.mp3 (dir: call = rozmowy i scenki, telma = lektor)
 import json, os, sys, time, urllib.request, urllib.error
 
 VOICES = {                      # biblioteka ElevenLabs, akcent pt-PT
@@ -8,12 +8,14 @@ VOICES = {                      # biblioteka ElevenLabs, akcent pt-PT
     'telma':   'uCBtvwOYi5Uhd2jayHfq',   # Marta
     'rodrigo': 'A6CfBSp8JazAJyTxRmON',   # Tiago
     'paulo':   'aLFUti4k8YKvtQGXv0UO',   # ty (twoje odpowiedzi)
+    # Telma = też lektor całej aplikacji (audio/telma) i osoba B w scenkach; Rodrigo = osoba A
 }
 key = open(os.path.expanduser('~/.config/elevenlabs/key')).read().strip()
 items = json.load(open(sys.argv[1]))
-out = os.path.join(os.path.dirname(__file__), '..', 'audio', 'call'); os.makedirs(out, exist_ok=True)
+audio = os.path.join(os.path.dirname(__file__), '..', 'audio')
 done = fail = 0
 for it in items:
+    out = os.path.join(audio, it.get('dir', 'call')); os.makedirs(out, exist_ok=True)
     f = os.path.join(out, it['file'] + '.mp3')
     if os.path.exists(f) and os.path.getsize(f) > 1000: done += 1; continue
     body = json.dumps({'text': it['text'], 'model_id': 'eleven_multilingual_v2', 'language_code': 'pt'}).encode()

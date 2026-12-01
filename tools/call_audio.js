@@ -1,7 +1,7 @@
 // Nagrania do telefonów od znajomych (CALLS w index.html).
 //   node tools/call_audio.js lista.json      -> zdania bez nagrania lektora (gTTS) jako [{key, text}] dla gen_audio.py
 //   node tools/call_audio.js --el lista.json -> kwestie bez nagrania głosem postaci jako [{voice, file, text}] dla gen_el.py
-//   node tools/call_audio.js --keys          -> przepisuje AUDIO_KEYS i CALL_AUDIO w index.html według plików w audio/
+//   node tools/call_audio.js --keys          -> przepisuje AUDIO_KEYS, CALL_AUDIO i NARR_KEYS w index.html według plików w audio/
 // Pełny cykl:
 //   node tools/call_audio.js /tmp/l.json && python3 tools/gen_audio.py /tmp/l.json audio
 //   node tools/call_audio.js --el /tmp/e.json && python3 tools/gen_el.py /tmp/e.json
@@ -17,11 +17,12 @@ const audioKey = text => 'a' + hash(clean(text)).toString(36);
 const mp3s = dir => fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).map(f => f.slice(0, -4)).sort() : [];
 
 if (process.argv[2] === '--keys') {
-  const keys = mp3s(path.join(root, 'audio')), calls = mp3s(path.join(root, 'audio', 'call'));
+  const keys = mp3s(path.join(root, 'audio')), calls = mp3s(path.join(root, 'audio', 'call')), narr = mp3s(path.join(root, 'audio', 'telma'));
+  html = html.replace(/const NARR_KEYS = new Set\('[^']*'\.split\(','\)\);/, `const NARR_KEYS = new Set('${narr.join(',')}'.split(','));`);
   html = html.replace(/const AUDIO_KEYS = new Set\('[^']*'\.split\(','\)\);/, `const AUDIO_KEYS = new Set('${keys.join(',')}'.split(','));`);
   html = html.replace(/const CALL_AUDIO = new Set\('[^']*'\.split\(','\)\);/, `const CALL_AUDIO = new Set('${calls.join(',')}'.split(','));`);
   fs.writeFileSync(file, html);
-  console.log('AUDIO_KEYS:', keys.length, 'CALL_AUDIO:', calls.length);
+  console.log('AUDIO_KEYS:', keys.length, 'CALL_AUDIO:', calls.length, 'NARR_KEYS:', narr.length);
   process.exit(0);
 }
 
