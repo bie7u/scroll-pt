@@ -3127,11 +3127,12 @@ function renderCall(el, c) {
     let r; try { r = new SR(); } catch (e) { return; }
     r.lang = 'pt-PT'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
     rec = r; micBtn && micBtn.classList.add('rec');
-    let heard = null, spoke = false;
+    let heard = null, spoke = false, interim = '';
     r.onresult = e => {
       spoke = true;
       const res = e.results[e.results.length - 1];
-      liveText([...e.results].map(x => x[0].transcript).join(' '));
+      interim = [...e.results].map(x => x[0].transcript).join(' ').trim();
+      liveText(interim);
       if (res.isFinal) heard = [...res].map(x => x.transcript);
     };
     r.onerror = e => {
@@ -3144,6 +3145,7 @@ function renderCall(el, c) {
       rec = null; micBtn && micBtn.classList.remove('rec'); dropLive();
       if (!waiting()) return;
       if (heard) return onHeard(heard);
+      if (interim) return onHeard([interim]);   // Android przy krótkich słowach ("Sim") często kończy bez wyniku ostatecznego
       if (!voice()) return reveal();
       if (!spoke && auto && !c.nudged) { waitT = setTimeout(nudge, 1200); return; }   // cisza -> "Estás aí?"
       reveal();
@@ -3153,10 +3155,14 @@ function renderCall(el, c) {
   function onHeard(alts) {
     const list = stepOpts(c.i);
     let best = -1, score = 0;
+    const simOf = (x, y) => 1 - lev(x, y) / Math.max(x.length, y.length, 1);
     alts.forEach(h => list.forEach((o, j) => {
       if (opts.children[j] && opts.children[j].disabled) return;
       const x = deacc(normTxt(h)), y = deacc(normTxt(o.pt));
-      const sim = 1 - lev(x, y) / Math.max(x.length, y.length, 1);
+      let sim = simOf(x, y);
+      // krótka odpowiedź = pierwszy człon pasującej odpowiedzi: "Sim" -> "Sim, obrigado!", "Não" -> "Não, obrigado."
+      const head = deacc(normTxt(o.pt.split(/[,.!?]/)[0]));
+      if (o.ok && head && head !== y && simOf(x, head) >= .8) sim = Math.max(sim, .75);
       if (sim > score) { score = sim; best = j; }
     }));
     if (best >= 0 && score >= .6) return choose(best, true);
