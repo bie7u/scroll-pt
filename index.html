@@ -154,6 +154,9 @@
   .ctool.hang { height: 44px; }
   .copts.hid { display: none; }              /* rozmowa głosem: odpowiedzi dopiero po 💡 albo po ciszy */
   .bubble.live { opacity: .75; font-style: italic; font-weight: 600; }
+  .bubble.live.wait { opacity: .5; font-weight: 500; }
+  #micdbg { position: fixed; left: 6px; right: 6px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; margin: 0; max-height: 30vh;
+    overflow: hidden; background: rgba(0,0,0,.75); color: #9f9; font-size: 11px; padding: 6px 8px; border-radius: 8px; white-space: pre-wrap; cursor: pointer; }
   .call .feedback { margin-top: 0; min-height: 0; font-size: 14.5px; }
   .call .feedback:empty { display: none; }
 
@@ -1427,7 +1430,8 @@ const T = {
     callNoMic: 'Brak dostępu do mikrofonu. Wybierz odpowiedź palcem.',
     callHelp: 'Podpowiedź', callSlow: 'Powtórz wolniej',
     callSayIt: 'Odpowiedz na głos 🎤 · 💡 podpowiedź · 🐢 wolniej', callSayPick: 'Odbierz: powiedz coś na głos 🎤',
-    callMemory: '🎤 Z głowy, bez podpowiedzi! 🔥',
+    callMemory: '🎤 Z głowy, bez podpowiedzi! 🔥', callSpeakNow: 'Mów teraz…',
+    callTooShort: s => `Mikrofon złapał coś krótkiego, ale nie rozpoznał słów. Powiedz pełniej, np. „${s}”`,
     callPickNote: 'W Portugalii telefon odbiera się słowem „Estou?” (dosłownie „jestem?”) albo „Sim?”.',
     capCall: n => `📞 ${n} dzwoni pogadać. Odbierzesz?`,
     voiceFiles: 'Lektor: nagrania, portugalski z Portugalii 🇵🇹',
@@ -1513,7 +1517,8 @@ const T = {
     callNoMic: 'No microphone access. Tap an answer instead.',
     callHelp: 'Hint', callSlow: 'Repeat slower',
     callSayIt: 'Answer out loud 🎤 · 💡 hint · 🐢 slower', callSayPick: 'Pick up: say something out loud 🎤',
-    callMemory: '🎤 From memory, no hints! 🔥',
+    callMemory: '🎤 From memory, no hints! 🔥', callSpeakNow: 'Speak now…',
+    callTooShort: s => `I heard something short but couldn’t catch it. Say a bit more, e.g. “${s}”`,
     callPickNote: 'In Portugal you answer the phone with “Estou?” (literally “I am?”) or “Sim?”.',
     capCall: n => `📞 ${n} is calling for a chat. Will you pick up?`,
     voiceFiles: 'Narrator: recordings, European Portuguese 🇵🇹',
@@ -2922,6 +2927,21 @@ function playFile(src, rate, onend, fallback) {
   const pr = P.play();
   if (pr) pr.catch(err => { if (tok === playToken && err && err.name !== 'AbortError') fallback(); });
 }
+/* Diagnostyka mikrofonu na telefonie: domyślnie włączona (PWA nie ma paska adresu), dotknięcie ramki ją wyłącza,
+   ?debug=mic włącza z powrotem */
+let MIC_DEBUG = true;
+try { if (/debug=mic/.test(location.search)) localStorage.removeItem('scroll-pt-micdbg'); else MIC_DEBUG = localStorage.getItem('scroll-pt-micdbg') !== '0'; } catch (e) {}
+function micDebug(ev, ms) {
+  if (!MIC_DEBUG) return;
+  let box = document.getElementById('micdbg');
+  if (!box) {
+    box = document.createElement('pre'); box.id = 'micdbg'; document.body.appendChild(box);
+    box.onclick = () => { MIC_DEBUG = false; box.remove(); try { localStorage.setItem('scroll-pt-micdbg', '0'); } catch (e) {} };
+  }
+  const log = (box.dataset.log || '');
+  box.dataset.log = (`${(ms / 1000).toFixed(2)}s ${ev}\n` + log).slice(0, 1500);
+  box.textContent = '🎤 diagnostyka (dotknij, by ukryć)\n' + box.dataset.log;
+}
 const isRepeatAsk = s => /repet|devagar|outra vez|como\b|desculp|nao percebi|nao percebo|o que\b/.test(' ' + deacc(normTxt(s)) + ' ');
 
 function renderCall(el, c) {
@@ -2992,6 +3012,7 @@ function renderCall(el, c) {
     if (!queue.length) { const f = after; after = null; if (f) f(); return; }
     const it = queue.shift(); bubble(it.line, it.mine);
     if (!S.sound || !el._active) return run(my);
+    if (c.st === 'talk') hissOn();
     let done = false;
     const next = () => { if (done || my !== tok) return; done = true; clearTimeout(sayT); sayT = setTimeout(() => run(my), 250); };
     const rate = it.line.fast ? 1.15 : it.line.slow ? .8 : 1;
@@ -3038,7 +3059,7 @@ function renderCall(el, c) {
     say([{ line: pick(CALL_AGAIN) }, { line: Object.assign({}, k.steps[c.i].q, { fast: 0, slow: 1 }) }], () => { if (voice()) startListen(true); });
   }
   function ask(i) {
-    c.i = i; c.miss = false; c.helped = false; c.nudged = false;
+    c.i = i; c.miss = false; c.helped = false; c.nudged = false; c.shortTried = false;
     fb.textContent = ''; opts.innerHTML = ''; opts.classList.remove('hid'); cq.textContent = ''; el.classList.remove('cask');
     if (i < 0) return yourTurn();
     say([{ line: k.steps[i].q }], yourTurn);
@@ -3126,9 +3147,20 @@ function renderCall(el, c) {
     stopSpeech();
     let r; try { r = new SR(); } catch (e) { return; }
     r.lang = 'pt-PT'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
-    rec = r; micBtn && micBtn.classList.add('rec');
-    let heard = null, spoke = false, interim = '';
+    rec = r; hissOff();                       // szum linii nie miesza się z mikrofonem
+    let heard = null, spoke = false, interim = '', sound = false, ready = false;
+    const t0 = Date.now(), dbg = ev => micDebug(ev, Date.now() - t0);
+    dbg('— słucham —');
+    // mikrofon "świeci" dopiero, gdy naprawdę słucha (na Androidzie chwilę po sygnale)
+    const go = () => { if (ready || rec !== r) return; ready = true; micBtn && micBtn.classList.add('rec'); liveText(t('callSpeakNow')); live.classList.add('wait'); };
+    const readyT = setTimeout(go, 1000);
+    r.onaudiostart = () => { dbg('audiostart'); clearTimeout(readyT); go(); };
+    r.onsoundstart = () => { dbg('soundstart'); sound = true; };
+    r.onspeechstart = () => { dbg('speechstart'); sound = true; };
+    r.onnomatch = () => dbg('nomatch');
     r.onresult = e => {
+      dbg('result ' + [...e.results].map(x => x[0].transcript + (x.isFinal ? ' (final)' : '')).join(' | '));
+      if (live) live.classList.remove('wait');
       spoke = true;
       const res = e.results[e.results.length - 1];
       interim = [...e.results].map(x => x[0].transcript).join(' ').trim();
@@ -3136,21 +3168,35 @@ function renderCall(el, c) {
       if (res.isFinal) heard = [...res].map(x => x.transcript);
     };
     r.onerror = e => {
+      dbg('error ' + e.error);
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
         S.callVoice = false; save(); toast(t('callNoMic'));   // bez mikrofonu: dalej palcem
       }
     };
     r.onend = () => {
+      dbg('end');
+      clearTimeout(readyT);
       if (rec !== r) return;
       rec = null; micBtn && micBtn.classList.remove('rec'); dropLive();
       if (!waiting()) return;
       if (heard) return onHeard(heard);
       if (interim) return onHeard([interim]);   // Android przy krótkich słowach ("Sim") często kończy bez wyniku ostatecznego
       if (!voice()) return reveal();
+      if (sound) return tooShort();             // coś powiedziane, ale bez tekstu (zwykle pojedyncza krótka sylaba)
       if (!spoke && auto && !c.nudged) { waitT = setTimeout(nudge, 1200); return; }   // cisza -> "Estás aí?"
       reveal();
     };
     try { r.start(); } catch (e) { rec = null; micBtn && micBtn.classList.remove('rec'); reveal(); }
+  }
+  /* Mikrofon usłyszał mowę, ale nie oddał tekstu: przy odbieraniu to wystarczy, dalej prosimy o pełniejsze zdanie */
+  function tooShort() {
+    const list = stepOpts(c.i);
+    if (c.i < 0) { const j = list.findIndex(o => o.ok && o.pt === 'Sim?'); return choose(j >= 0 ? j : list.findIndex(o => o.ok), true); }
+    const ok = list.find((o, j) => o.ok && !(opts.children[j] && opts.children[j].disabled));
+    if (c.shortTried || !ok) return reveal();
+    c.shortTried = true;
+    fb.textContent = t('callTooShort')(ok.pt);
+    startListen(false);
   }
   function onHeard(alts) {
     const list = stepOpts(c.i);
