@@ -150,6 +150,10 @@
   .ctool.rec { background: #ff3b30; animation: ringPulse 1s infinite; }
   .ctool.hang { background: #ff3b30; padding: 9px 16px; font-size: 18px; }
   .call.hint .ctool.hint { background: rgba(255,255,255,.34); }
+  .ctool:not(.hang) { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 19px; }
+  .ctool.hang { height: 44px; }
+  .copts.hid { display: none; }              /* rozmowa głosem: odpowiedzi dopiero po 💡 albo po ciszy */
+  .bubble.live { opacity: .75; font-style: italic; font-weight: 600; }
   .call .feedback { margin-top: 0; min-height: 0; font-size: 14.5px; }
   .call .feedback:empty { display: none; }
 
@@ -1255,6 +1259,11 @@ const CALLS = [
 const CALL_PICKUP = [CL('Estou?', 'Halo?', 'Hello?', { ok: 1 }), CL('Sim?', 'Tak?', 'Yes?', { ok: 1 })];
 const CALL_PICKUP_BAD = [CL('Adeus!', 'Pa!', 'Bye!'), CL('De nada.', 'Nie ma za co.', 'You’re welcome.'), CL('Muito prazer.', 'Bardzo mi miło.', 'Nice to meet you.')];
 const CALL_HUH = [CL('Hã? Como?', 'Hę? Że co?', 'Huh? What?'), CL('Desculpa?', 'Słucham?', 'Sorry?')];
+const CALL_THERE = [CL('Estás aí?', 'Jesteś tam?', 'Are you there?'), CL('Olá? Estás aí?', 'Halo? Jesteś tam?', 'Hello? Are you there?')];
+const CALL_AGAIN = [CL('Claro!', 'Jasne!', 'Sure!'), CL('Sim, claro.', 'Tak, jasne.', 'Yes, of course.')];
+/* Głosy w rozmowach (nagrania ElevenLabs w audio/call/<głos>-<klucz>.mp3); bez nagrania gra zwykły lektor */
+const CALL_VOICES = { ines: 'claudia', marta: 'telma', tiago: 'rodrigo', me: 'paulo' };
+const CALL_AUDIO = new Set('claudia-a18hsd,claudia-a21jlp9,claudia-a3or3bq,claudia-a44ytms,claudia-a46j3cl,claudia-a4p5rcq,claudia-a5bwu8e,claudia-a896ih8,claudia-a8o9gnf,claudia-a8rtbhu,claudia-a90pifz,claudia-aak8jmx,claudia-abzdwdw,claudia-acf027q,claudia-ad1b5i2,claudia-afevwhl,claudia-agno191,claudia-ahrrxp8,claudia-aihqls,claudia-aiqhx8a,claudia-aj6w91s,claudia-ajhle2o,claudia-ajxhwyx,claudia-amgl1fs,claudia-anwewq8,claudia-aqiljg0,claudia-arcn8x2,claudia-aw5vvp6,claudia-axf6tfw,claudia-axibuqe,claudia-axijuzk,claudia-ayd9lsz,paulo-a12501w,paulo-a12veo6,paulo-a1j8fc,paulo-a1lay44,paulo-a1lt1fl,paulo-a403kt3,paulo-a55cz9x,paulo-a67lnm5,paulo-a69f105,paulo-a69gr4y,paulo-a6bldbo,paulo-a74sqp8,paulo-a7om701,paulo-a7szfy3,paulo-a8ejzji,paulo-a8xr916,paulo-a9f3jkg,paulo-a9zr96t,paulo-abf380t,paulo-abt0q8z,paulo-acrh2ii,paulo-ad1b5f3,paulo-adsbnps,paulo-ae8aekd,paulo-aengcop,paulo-aeuy17j,paulo-afcl1ky,paulo-afhhvdq,paulo-afw4fkl,paulo-ahov78n,paulo-ain4xxz,paulo-al8ag01,paulo-ale0ou2,paulo-alf8q0r,paulo-alok50d,paulo-amtcxym,paulo-amx6les,paulo-aqveo4c,paulo-arv3fgj,paulo-as7g2bp,paulo-asaaf15,paulo-asp3nl7,paulo-avvybjj,paulo-awcru69,paulo-awu3o0n,paulo-awu3o14,paulo-ax2f04q,paulo-ax95prc,paulo-ayej475,paulo-ayhgp2r,paulo-ayv68e0,paulo-az038xh,paulo-azc8b43,paulo-azcieqp,rodrigo-a18hsd,rodrigo-a42sh6m,rodrigo-a46j3cl,rodrigo-a5dbjge,rodrigo-a5knzgo,rodrigo-a81snyw,rodrigo-a8mt04,rodrigo-a8o9gnf,rodrigo-a9frb8c,rodrigo-aal6lyq,rodrigo-ad1b5i2,rodrigo-ahhi54,rodrigo-ahrrxp8,rodrigo-aje3c0i,rodrigo-ajhle2o,rodrigo-al3sraq,rodrigo-aofj7r5,rodrigo-aqpjbt,rodrigo-arcn8x2,rodrigo-at8xcz7,rodrigo-atkk1cf,rodrigo-au3sv55,rodrigo-awu3o1h,rodrigo-axf6tfw,rodrigo-axkksnp,rodrigo-axm4kpp,rodrigo-ayehat8,rodrigo-aylg30g,telma-a1chr30,telma-a46j3cl,telma-a4naj1g,telma-a8o9gnf,telma-a9rerze,telma-aaiu1uc,telma-ad1b5i2,telma-ahrrxp8,telma-amh29d2,telma-aotaudr,telma-arcn8x2,telma-axf6tfw'.split(','));
 
 const AUTHORS = {
   app:   { h: 'scroll.pt', av: '🇵🇹', c: '#0a8f5a' },
@@ -1415,6 +1424,9 @@ const T = {
     callMissed: n => `Nieodebrane od: ${n}. Oddzwoni za chwilę 📞`,
     callHeard: s => `Rozpoznano: „${s}”. Spróbuj jeszcze raz albo wybierz odpowiedź.`,
     callNoMic: 'Brak dostępu do mikrofonu. Wybierz odpowiedź palcem.',
+    callHelp: 'Podpowiedź', callSlow: 'Powtórz wolniej',
+    callSayIt: 'Odpowiedz na głos 🎤 · 💡 podpowiedź · 🐢 wolniej', callSayPick: 'Odbierz: powiedz coś na głos 🎤',
+    callMemory: '🎤 Z głowy, bez podpowiedzi! 🔥',
     callPickNote: 'W Portugalii telefon odbiera się słowem „Estou?” (dosłownie „jestem?”) albo „Sim?”.',
     capCall: n => `📞 ${n} dzwoni pogadać. Odbierzesz?`,
     voiceFiles: 'Lektor: nagrania, portugalski z Portugalii 🇵🇹',
@@ -1498,6 +1510,9 @@ const T = {
     callMissed: n => `Missed call from ${n}. They’ll call back soon 📞`,
     callHeard: s => `Heard: “${s}”. Try again or tap an answer.`,
     callNoMic: 'No microphone access. Tap an answer instead.',
+    callHelp: 'Hint', callSlow: 'Repeat slower',
+    callSayIt: 'Answer out loud 🎤 · 💡 hint · 🐢 slower', callSayPick: 'Pick up: say something out loud 🎤',
+    callMemory: '🎤 From memory, no hints! 🔥',
     callPickNote: 'In Portugal you answer the phone with “Estou?” (literally “I am?”) or “Sim?”.',
     capCall: n => `📞 ${n} is calling for a chat. Will you pick up?`,
     voiceFiles: 'Narrator: recordings, European Portuguese 🇵🇹',
@@ -2362,12 +2377,12 @@ function speakTTS(text, pitch, onend) {
    Liczby i inne złożenia składamy z klocków (trezentos + e + quarenta + e + sete).
    Gdy brakuje nagrania, awaryjnie mówi syntezator telefonu (speakTTS).
    ========================================================= */
-const AUDIO_KEYS = new Set('a10dhjz,a10h7da,a11bbfi,a11ie98,a11kn1c,a12500c,a12501w,a12vemm,a12veo6,a149tr6,a14c6om,a14f6kx,a14s496,a15rwll,a16at83,a17oui9,a17tkqx,a18aga,a18hsd,a19548,a19gfy5,a19rnzb,a19ug5e,a19ugjc,a1a0jo2,a1b33l9,a1b3v26,a1b45df,a1baj4e,a1bc5oa,a1bd0c8,a1bkqn,a1ca8p5,a1cbz6,a1chr30,a1d2kbq,a1hfux,a1in4,a1isa,a1j8fc,a1jvno,a1kaguf,a1kd0dw,a1lay44,a1lt1fl,a1nbm54,a1pc4,a1pfyrr,a1rcq,a1s1fhr,a1s1n,a1s53,a1ssh,a1su4,a1tv382,a1u1,a1u66,a1u7lh,a1u7zq,a1uik,a1ut424,a1xz,a20ldxo,a20lrk,a211xjf,a2149h,a2183u,a21gdfx,a21jlp9,a23kzg,a23l8j,a23wr,a24kp3,a24nt,a272gbh,a2823s,a2bf4,a2nk0az,a2o70yf,a2sr6ec,a2sxy8t,a2t,a2vs,a2vsix,a2vtuc,a313tsa,a3c28pk,a3hfpu,a3jllnz,a3jmfot,a3k6qvz,a3kjmnd,a3ndsji,a3or3bq,a3pubjp,a3tr5jp,a3umvuc,a403kt3,a42sh6m,a43pvfx,a44ytms,a46j3cl,a473lke,a48bh3t,a4a9gdd,a4dqerp,a4gg90d,a4mi8fa,a4naj1g,a4p5rcq,a4ueqza,a4vin34,a4z48fb,a55cz9x,a595ekz,a5bwu8e,a5dbjge,a5jqosg,a5kjj6n,a5knzgo,a5koqbn,a5qfl7n,a5vnnq3,a5xzwwe,a5yly5x,a605aj9,a62imve,a62xeou,a636adl,a65ar15,a67lnm5,a68o4lq,a69f105,a69gr4y,a6a2jqa,a6asyck,a6bldbo,a6eacoa,a6eesy,a6ezia7,a6fw1hc,a6kkcgb,a6l7fge,a6n6fl7,a6paana,a6qwjy5,a6subtw,a74sqp8,a77gtto,a7a1ls5,a7o40em,a7oe5wv,a7om701,a7szfy3,a7xnwlx,a7z383,a81snyw,a822ufx,a868uf3,a896ih8,a8ejzji,a8jk9mw,a8jrvz,a8mt04,a8rtbhu,a8xr916,a8z4yhk,a90pifz,a91t27b,a95zv7z,a971gb1,a973qqs,a9f3jkg,a9f5mrp,a9frb8c,a9if0b7,a9kkegk,a9ouz2v,a9rerze,a9t62zr,a9zr96t,aa147ul,aa41ca9,aa7076f,aaf74wi,aaiu1uc,aaivcu0,aaj1d0,aak6xq4,aak8jmx,aal6lyq,aascxlh,aaw06cs,aazrq8g,ab2iz1i,ab3c7tg,ab3sie2,ab4q7aj,ab5f8rn,ab6j049,ab8fl73,abf380t,abnfv6t,abrwi5x,abt0q8z,abvjqpa,abwyo0h,abxon6q,aby9gmk,abzdwdw,ac52mtl,acekajf,acf027q,acgbsu6,acgfo3h,acjk8aj,acl7tu,acmo5d6,acrh2ii,acs325p,acuxpv9,aczilws,ad1b5f3,ad1b5i2,ad3uia9,ad84219,adbkh7z,addr4g8,adj1ew2,adsbnps,advmhhh,adxxlxr,ady72ql,adygxdo,adyqno7,ae2q68m,ae4b3sb,ae6lun1,ae738vb,ae8aekd,aeb9yk0,aebn1sq,aed4s9p,aeeamnb,aengcop,aeszkyd,aeuy17j,aewhtfk,af2amao,af2nw4x,af5enop,af7oplf,af8d0g3,af902j9,afc2zp7,afckym,afcl1ky,afevwhl,affts8i,afftshl,afhhvdq,afhtdx9,afmwle8,afmza7p,aforft8,afowffw,afqm9uq,afsew0h,afstnuh,afw4fkl,afxp92b,ag9mu47,agayhs5,agkk6li,agn8t0b,agno191,agwexz1,ah7rtf0,ah7t0az,ahfusu,ahhi54,ahj11cl,ahj85b3,ahl5f1q,ahov78n,ahtr4ye,ahvbo5,ahw3zns,ahwits1,ahwre9p,ahx9crj,ai3acdc,ai6u8er,aihqls,aikxd90,ailfgq3,ain4xxz,ainu7d9,aiqhx8a,air2t2i,aj0jypd,aj0nghb,aj441td,aj4le64,aj4zty2,aj5k39v,aj6w91s,ajcao0e,aje3c0i,ajhle2o,ajiq1ek,ajjoxzy,ajlt5j4,ajo2j07,ajslajy,ajt8pc4,ajxhwyx,ajyjwfa,ak4d7ko,ak4hxxe,ak7epzj,ak7wmir,akc24ny,akc8d09,akdvj48,akek9bl,akiitvp,akmx4pc,akpn4zn,akutk1l,akzpc64,al3sraq,al70nm1,al74ead,al8ag01,al8ag0e,al9907q,alasf32,alc6kof,ale0ou2,alelcwk,alf8q0r,alhrk9y,alok50d,alzs0pz,am1km6c,am3qoli,am7rdug,amc7qgz,amcwzx8,amdqpm0,amek372,amfl4fo,amgh11y,amgl1fs,amh29d2,amjp29d,amlkbae,amqp0fh,amrrcly,amtcxym,amx6les,amz8w11,an2wdd5,an3kjy0,an4x4i,an8h5vs,an9p6qd,ana8rpt,anbrpto,andzgrn,ang06o5,angol2g,anivwru,ano0ac4,ano4etw,anwewq8,anxzh6w,anzaic0,anzonn7,ao1gqne,ao4ymrg,aoahqt3,aoao4k2,aoapr42,aoaqls0,aoejqkv,aofj7r5,aoi6lfz,aomsngb,aoqve07,aotaudr,aov5xn1,aovr9oz,aowicjh,aoy7onn,ap41zvt,ap4xt0k,ap5z8xr,ap6vt8w,ap8f54j,apch4j0,apef7hz,apelqqt,apmrtsq,apnzaiv,app21ht,aprmv7a,apuz3am,apzv98k,aq2b06e,aq9ms5v,aq9ny00,aqeuwp8,aqiljg0,aqmucvl,aqpjbt,aqu12jl,aqveo4c,ardntcq,argiikb,arhrigb,ariuszd,arjd6xw,arjd8bq,arkbr7n,arl3fs8,arma8h,armeheh,arov8mm,ars48op,ars48rw,arv3fgj,arvyv2c,as07mm1,as14kr0,as7dkd3,as7dw2r,as7g2bp,as8v2mg,asaaf15,asb7pkw,asbv1ou,asd8e44,asj65to,asj78gc,asp3nl7,aspzrct,at3j6u2,at47sv5,at573ii,at7q3do,at806qn,at8xcz7,atalqcb,atb32al,atckphw,atjp5uj,atkk1cf,atnpiwi,atp79o5,atva15j,atxg5uh,au3h9y9,au3immc,au3sv55,au4el7m,au8cj0i,aubtznt,audcj1d,aufdoy1,aull7a8,aunjlci,auqz1fs,auu9ttj,auu9twi,auu9wiq,auv8j9f,auzbhkf,av2oweo,av4c260,av7zmum,av8klg3,avbi649,avbiirs,avejgy4,avm9zz1,avoz2c0,avvybjj,avwlep0,avzuzl2,aw2wzmb,aw5vvp6,aw8pkg2,awbt433,awcru69,awhna9g,awoil0l,awojmsp,awqbqec,awu3o0n,awu3o14,awu3o1h,awu44zc,awysj3e,awzmumg,ax2f04q,ax5b6au,ax95prc,axdhmvx,axem2f5,axg2t2q,axheeu1,axhia7i,axhohnn,axibuqe,axijuzk,axkksnp,axm4kpp,axry5kc,ay8d0ij,ay90mj2,ay9r15c,ayb5g9w,ayd9lsz,aye0qzn,ayehat8,ayej475,aygnai1,aygw66s,ayh2q89,ayhgkoi,ayhgp2r,ayjr6s7,aylg30g,aysf75u,ayv68e0,ayzo3oy,az038xh,az2jpat,az880nh,az8skyz,azc8b43,azcieqp,azdc7v1,azdey61,aze31xi,azenzeh,azhr38k,azkog3'.split(','));
+const AUDIO_KEYS = new Set('a10dhjz,a10h7da,a11bbfi,a11ie98,a11kn1c,a12500c,a12501w,a12vemm,a12veo6,a149tr6,a14c6om,a14f6kx,a14s496,a15rwll,a16at83,a17oui9,a17tkqx,a18aga,a18hsd,a19548,a19gfy5,a19rnzb,a19ug5e,a19ugjc,a1a0jo2,a1b33l9,a1b3v26,a1b45df,a1baj4e,a1bc5oa,a1bd0c8,a1bkqn,a1ca8p5,a1cbz6,a1chr30,a1d2kbq,a1hfux,a1in4,a1isa,a1j8fc,a1jvno,a1kaguf,a1kd0dw,a1lay44,a1lt1fl,a1nbm54,a1pc4,a1pfyrr,a1rcq,a1s1fhr,a1s1n,a1s53,a1ssh,a1su4,a1tv382,a1u1,a1u66,a1u7lh,a1u7zq,a1uik,a1ut424,a1xz,a20ldxo,a20lrk,a211xjf,a2149h,a2183u,a21gdfx,a21jlp9,a23kzg,a23l8j,a23wr,a24kp3,a24nt,a272gbh,a2823s,a2bf4,a2nk0az,a2o70yf,a2sr6ec,a2sxy8t,a2t,a2vs,a2vsix,a2vtuc,a313tsa,a3c28pk,a3hfpu,a3jllnz,a3jmfot,a3k6qvz,a3kjmnd,a3ndsji,a3or3bq,a3pubjp,a3tr5jp,a3umvuc,a403kt3,a42sh6m,a43pvfx,a44ytms,a46j3cl,a473lke,a48bh3t,a4a9gdd,a4dqerp,a4gg90d,a4mi8fa,a4naj1g,a4p5rcq,a4ueqza,a4vin34,a4z48fb,a55cz9x,a595ekz,a5bwu8e,a5dbjge,a5jqosg,a5kjj6n,a5knzgo,a5koqbn,a5qfl7n,a5vnnq3,a5xzwwe,a5yly5x,a605aj9,a62imve,a62xeou,a636adl,a65ar15,a67lnm5,a68o4lq,a69f105,a69gr4y,a6a2jqa,a6asyck,a6bldbo,a6eacoa,a6eesy,a6ezia7,a6fw1hc,a6kkcgb,a6l7fge,a6n6fl7,a6paana,a6qwjy5,a6subtw,a74sqp8,a77gtto,a7a1ls5,a7o40em,a7oe5wv,a7om701,a7szfy3,a7xnwlx,a7z383,a81snyw,a822ufx,a868uf3,a896ih8,a8ejzji,a8jk9mw,a8jrvz,a8mt04,a8o9gnf,a8rtbhu,a8xr916,a8z4yhk,a90pifz,a91t27b,a95zv7z,a971gb1,a973qqs,a9f3jkg,a9f5mrp,a9frb8c,a9if0b7,a9kkegk,a9ouz2v,a9rerze,a9t62zr,a9zr96t,aa147ul,aa41ca9,aa7076f,aaf74wi,aaiu1uc,aaivcu0,aaj1d0,aak6xq4,aak8jmx,aal6lyq,aascxlh,aaw06cs,aazrq8g,ab2iz1i,ab3c7tg,ab3sie2,ab4q7aj,ab5f8rn,ab6j049,ab8fl73,abf380t,abnfv6t,abrwi5x,abt0q8z,abvjqpa,abwyo0h,abxon6q,aby9gmk,abzdwdw,ac52mtl,acekajf,acf027q,acgbsu6,acgfo3h,acjk8aj,acl7tu,acmo5d6,acrh2ii,acs325p,acuxpv9,aczilws,ad1b5f3,ad1b5i2,ad3uia9,ad84219,adbkh7z,addr4g8,adj1ew2,adsbnps,advmhhh,adxxlxr,ady72ql,adygxdo,adyqno7,ae2q68m,ae4b3sb,ae6lun1,ae738vb,ae8aekd,aeb9yk0,aebn1sq,aed4s9p,aeeamnb,aengcop,aeszkyd,aeuy17j,aewhtfk,af2amao,af2nw4x,af5enop,af7oplf,af8d0g3,af902j9,afc2zp7,afckym,afcl1ky,afevwhl,affts8i,afftshl,afhhvdq,afhtdx9,afmwle8,afmza7p,aforft8,afowffw,afqm9uq,afsew0h,afstnuh,afw4fkl,afxp92b,ag9mu47,agayhs5,agkk6li,agn8t0b,agno191,agwexz1,ah7rtf0,ah7t0az,ahfusu,ahhi54,ahj11cl,ahj85b3,ahl5f1q,ahov78n,ahrrxp8,ahtr4ye,ahvbo5,ahw3zns,ahwits1,ahwre9p,ahx9crj,ai3acdc,ai6u8er,aihqls,aikxd90,ailfgq3,ain4xxz,ainu7d9,aiqhx8a,air2t2i,aj0jypd,aj0nghb,aj441td,aj4le64,aj4zty2,aj5k39v,aj6w91s,ajcao0e,aje3c0i,ajhle2o,ajiq1ek,ajjoxzy,ajlt5j4,ajo2j07,ajslajy,ajt8pc4,ajxhwyx,ajyjwfa,ak4d7ko,ak4hxxe,ak7epzj,ak7wmir,akc24ny,akc8d09,akdvj48,akek9bl,akiitvp,akmx4pc,akpn4zn,akutk1l,akzpc64,al3sraq,al70nm1,al74ead,al8ag01,al8ag0e,al9907q,alasf32,alc6kof,ale0ou2,alelcwk,alf8q0r,alhrk9y,alok50d,alzs0pz,am1km6c,am3qoli,am7rdug,amc7qgz,amcwzx8,amdqpm0,amek372,amfl4fo,amgh11y,amgl1fs,amh29d2,amjp29d,amlkbae,amqp0fh,amrrcly,amtcxym,amx6les,amz8w11,an2wdd5,an3kjy0,an4x4i,an8h5vs,an9p6qd,ana8rpt,anbrpto,andzgrn,ang06o5,angol2g,anivwru,ano0ac4,ano4etw,anwewq8,anxzh6w,anzaic0,anzonn7,ao1gqne,ao4ymrg,aoahqt3,aoao4k2,aoapr42,aoaqls0,aoejqkv,aofj7r5,aoi6lfz,aomsngb,aoqve07,aotaudr,aov5xn1,aovr9oz,aowicjh,aoy7onn,ap41zvt,ap4xt0k,ap5z8xr,ap6vt8w,ap8f54j,apch4j0,apef7hz,apelqqt,apmrtsq,apnzaiv,app21ht,aprmv7a,apuz3am,apzv98k,aq2b06e,aq9ms5v,aq9ny00,aqeuwp8,aqiljg0,aqmucvl,aqpjbt,aqu12jl,aqveo4c,arcn8x2,ardntcq,argiikb,arhrigb,ariuszd,arjd6xw,arjd8bq,arkbr7n,arl3fs8,arma8h,armeheh,arov8mm,ars48op,ars48rw,arv3fgj,arvyv2c,as07mm1,as14kr0,as7dkd3,as7dw2r,as7g2bp,as8v2mg,asaaf15,asb7pkw,asbv1ou,asd8e44,asj65to,asj78gc,asp3nl7,aspzrct,at3j6u2,at47sv5,at573ii,at7q3do,at806qn,at8xcz7,atalqcb,atb32al,atckphw,atjp5uj,atkk1cf,atnpiwi,atp79o5,atva15j,atxg5uh,au3h9y9,au3immc,au3sv55,au4el7m,au8cj0i,aubtznt,audcj1d,aufdoy1,aull7a8,aunjlci,auqz1fs,auu9ttj,auu9twi,auu9wiq,auv8j9f,auzbhkf,av2oweo,av4c260,av7zmum,av8klg3,avbi649,avbiirs,avejgy4,avm9zz1,avoz2c0,avvybjj,avwlep0,avzuzl2,aw2wzmb,aw5vvp6,aw8pkg2,awbt433,awcru69,awhna9g,awoil0l,awojmsp,awqbqec,awu3o0n,awu3o14,awu3o1h,awu44zc,awysj3e,awzmumg,ax2f04q,ax5b6au,ax95prc,axdhmvx,axem2f5,axf6tfw,axg2t2q,axheeu1,axhia7i,axhohnn,axibuqe,axijuzk,axkksnp,axm4kpp,axry5kc,ay8d0ij,ay90mj2,ay9r15c,ayb5g9w,ayd9lsz,aye0qzn,ayehat8,ayej475,aygnai1,aygw66s,ayh2q89,ayhgkoi,ayhgp2r,ayjr6s7,aylg30g,aysf75u,ayv68e0,ayzo3oy,az038xh,az2jpat,az880nh,az8skyz,azc8b43,azcieqp,azdc7v1,azdey61,aze31xi,azenzeh,azhr38k,azkog3'.split(','));
 const audioKey = text => 'a' + hash(text.replace(/…/g, '').trim()).toString(36);
-const player = new Audio(); player.preload = 'auto';
+const player = new Audio(); player.preload = 'auto'; window.player0 = player;
 let playToken = 0;
 function stopSpeech() {
-  playToken++; try { player.pause(); } catch (e) {}
+  playToken++; try { player.pause(); } catch (e) {} try { linePlayer.pause(); } catch (e) {}
   if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
 function speak(text, pitch, onend, rate) {
@@ -2377,6 +2392,7 @@ function speak(text, pitch, onend, rate) {
   if (!files) return speakTTS(text, pitch, onend);
   stopSpeech();
   const tok = playToken; let i = 0;
+  const player = voiceOut || window.player0;              // rozmowa telefoniczna gra przez filtr "słuchawki"
   const high = pitch && pitch > 1.05;                        // drugi "głos" w scenkach: wyżej i odrobinę szybciej
   const next = () => {
     if (tok !== playToken) return;
@@ -2837,9 +2853,51 @@ function answer(el, c, i) {
   save();
 }
 
-/* ===== Telefon od znajomego: dzwoni, odbierasz, odpowiadasz palcem albo głosem ===== */
+/* ===== Telefon od znajomego: dzwoni, odbierasz, rozmawiasz głosem (albo palcem) ===== */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const FEMALE = { ines: 1, marta: 1 };
+/* Dźwięk "jak w słuchawce": osobny odtwarzacz przepuszczony przez filtr pasma telefonicznego (300–3400 Hz) + cichy szum linii.
+   Zwykły lektor zostaje nietknięty; gdy przeglądarka nie da rady, rozmowa gra przez zwykły odtwarzacz. */
+const linePlayer = new Audio(); linePlayer.preload = 'auto';
+let lineReady = false, lineHiss = null, voiceOut = null;
+function phoneLine() {
+  if (lineReady) return true;
+  if (!AC) return false;
+  try {
+    const src = AC.createMediaElementSource(linePlayer);
+    const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300;
+    const g = AC.createGain(); g.gain.value = 1.5;
+    src.connect(hp).connect(lp).connect(g).connect(AC.destination);
+    lineReady = true;
+  } catch (e) {}
+  return lineReady;
+}
+function hissOn() {
+  if (lineHiss || !AC || !S.sound) return;
+  try {
+    const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = AC.createBufferSource(); n.buffer = buf; n.loop = true;
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = .6;
+    const g = AC.createGain(); g.gain.value = .012;
+    n.connect(bp).connect(g).connect(AC.destination); n.start();
+    lineHiss = n;
+  } catch (e) {}
+}
+function hissOff() { try { lineHiss && lineHiss.stop(); } catch (e) {} lineHiss = null; }
+/* Jeden plik nagrania (głos postaci w rozmowie); przy błędzie -> fallback (zwykły lektor) */
+function playFile(src, rate, onend, fallback) {
+  stopSpeech();
+  const tok = playToken, P = voiceOut || window.player0;
+  P.src = src; P.preservesPitch = P.webkitPreservesPitch = true; P.playbackRate = rate || 1;
+  P.onended = () => { if (tok === playToken && onend) onend(); };
+  P.onerror = () => { if (tok === playToken) fallback(); };
+  const pr = P.play();
+  if (pr) pr.catch(err => { if (tok === playToken && err && err.name !== 'AbortError') fallback(); });
+}
+const isRepeatAsk = s => /repet|devagar|outra vez|como\b|desculp|nao percebi|nao percebo|o que\b/.test(' ' + deacc(normTxt(s)) + ' ');
+
 function renderCall(el, c) {
   const k = c.call, a = AUTHORS[k.who];
   const callerPitch = FEMALE[k.who] ? 1.3 : .85, mePitch = FEMALE[k.who] ? .85 : 1.3;   // dwa różne "głosy"
@@ -2857,17 +2915,19 @@ function renderCall(el, c) {
       <div class="cq"></div>
       <div class="opts copts"></div>
       <div class="ctools">
-        ${SR ? `<button class="ctool mic">🎤 ${t('callMic')}</button>` : ''}
-        <button class="ctool hint">🇵🇱 ${t('callHint')}</button>
+        ${SR ? `<button class="ctool mic" aria-label="${t('callMic')}">🎤</button>` : ''}
+        <button class="ctool help" aria-label="${t('callHelp')}">💡</button>
+        <button class="ctool slow" aria-label="${t('callSlow')}">🐢</button>
+        <button class="ctool hint" aria-label="${t('callHint')}">${isEn() ? '🇬🇧' : '🇵🇱'}</button>
         <button class="ctool hang" aria-label="${t('callHang')}">📞</button>
       </div>
       <div class="feedback"></div>
     </div>`;
-  if (isEn()) el.querySelector('.ctool.hint').textContent = '🇬🇧 ' + t('callHint');
   const $ = s => el.querySelector(s);
-  const bubbles = $('.cbub'), opts = $('.copts'), fb = $('.feedback'), cq = $('.cq');
+  const bubbles = $('.cbub'), opts = $('.copts'), fb = $('.feedback'), cq = $('.cq'), micBtn = $('.ctool.mic');
   if (!c.st) c.st = 'ring';
-  let ringT = null, clockT = null, sayT = null, queue = [], after = null, tok = 0;
+  let ringT = null, clockT = null, sayT = null, waitT = null, queue = [], after = null, tok = 0, rec = null, live = null;
+  const voice = () => SR && S.callVoice !== false;            // rozmowa głosem, dopóki mikrofon działa
 
   const paint = () => { el.classList.toggle('talking', c.st !== 'ring' && c.st !== 'missed'); };
   const dur = () => { const s = Math.floor((Date.now() - c.t0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -2883,6 +2943,7 @@ function renderCall(el, c) {
   function stopRing() { clearInterval(ringT); ringT = null; try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} }
 
   function bubble(line, mine) {
+    dropLive();
     const b = document.createElement('div');
     b.className = 'bubble ' + (mine ? 'B' : 'A');
     b.innerHTML = `<div class="bpt">${esc(line.pt)}</div><div class="bpl">${esc(tr(line))}</div>`;
@@ -2890,8 +2951,15 @@ function renderCall(el, c) {
     bubbles.appendChild(b);
     while (bubbles.children.length > 2) bubbles.firstChild.remove();
   }
+  function liveText(txt) {                   // to, co rozpoznaje mikrofon, na bieżąco
+    if (!live) { live = document.createElement('div'); live.className = 'bubble B live'; bubbles.appendChild(live); }
+    live.textContent = txt || '…';
+    while (bubbles.children.length > 2) bubbles.firstChild.remove();
+  }
+  function dropLive() { if (live) { live.remove(); live = null; } }
+
   /* Kolejka wypowiedzi: dymek pojawia się, gdy lektor zaczyna mówić; po zjechaniu z karty reszta pokazuje się od razu */
-  function say(items, then) { queue = items; after = then; tok++; run(tok); }
+  function say(items, then) { stopListen(); clearTimeout(waitT); queue = items; after = then; tok++; run(tok); }
   function run(my) {
     if (my !== tok) return;
     clearTimeout(sayT);
@@ -2900,8 +2968,13 @@ function renderCall(el, c) {
     if (!S.sound || !el._active) return run(my);
     let done = false;
     const next = () => { if (done || my !== tok) return; done = true; clearTimeout(sayT); sayT = setTimeout(() => run(my), 250); };
-    speak(it.line.pt, it.mine ? mePitch : callerPitch, next, it.line.fast ? 1.15 : it.line.slow ? .8 : 1);
-    sayT = setTimeout(next, 2500 + it.line.pt.length * 95);       // zapas, gdyby lektor nie zadziałał
+    const rate = it.line.fast ? 1.15 : it.line.slow ? .8 : 1;
+    voiceOut = lineReady && AC && AC.state === 'running' ? linePlayer : null;
+    const vf = CALL_VOICES[it.mine ? 'me' : k.who] + '-' + audioKey(it.line.pt);
+    if (CALL_AUDIO.has(vf)) playFile('audio/call/' + vf + '.mp3', rate, next, () => speak(it.line.pt, it.mine ? mePitch : callerPitch, next, rate));
+    else speak(it.line.pt, it.mine ? mePitch : callerPitch, next, rate);
+    voiceOut = null;
+    sayT = setTimeout(next, (2500 + it.line.pt.length * 95) / rate);   // zapas, gdyby lektor nie zadziałał
   }
   function flush() { tok++; clearTimeout(sayT); queue.forEach(it => bubble(it.line, it.mine)); queue = []; const f = after; after = null; if (f) f(); }
 
@@ -2910,35 +2983,62 @@ function renderCall(el, c) {
     if (!c.order[i]) c.order[i] = i < 0 ? shuffle([...CALL_PICKUP, pick(CALL_PICKUP_BAD)]) : shuffle(k.steps[i].opts);
     return c.order[i];
   }
-  function showOpts() {
+  const waiting = () => c.st === 'talk' && el.classList.contains('cask');
+  function renderOpts() {
     const list = stepOpts(c.i);
-    cq.textContent = c.i < 0 ? t('callPickup') : t('callYour');
     opts.innerHTML = list.map((o, j) => `<button class="opt" data-j="${j}">${esc(o.pt)}<span class="tr">${esc(tr(o))}</span></button>`).join('');
     opts.querySelectorAll('.opt').forEach(b => b.onclick = e => { e.stopPropagation(); choose(+b.dataset.j, false); });
-    el.classList.add('cask');
+  }
+  function reveal() {                         // podpowiedź: gotowe odpowiedzi do wyboru
+    c.helped = true; opts.classList.remove('hid');
+    cq.textContent = c.i < 0 ? t('callPickup') : t('callYour');
+  }
+  /* Twoja kolej: głosem odpowiedzi są ukryte (musisz sam sobie przypomnieć), mikrofon włącza się sam */
+  function yourTurn() {
+    if (c.st !== 'talk') return;
+    el.classList.add('cask'); renderOpts();
+    if (!voice()) return reveal();
+    if (!c.helped) { opts.classList.add('hid'); cq.textContent = c.i < 0 ? t('callSayPick') : t('callSayIt'); }
+    startListen(true);
+  }
+  function nudge() {                          // cisza w słuchawce: "Estás aí?" i podpowiedź
+    if (!waiting()) return;
+    c.nudged = true;
+    say([{ line: pick(CALL_THERE) }], () => { reveal(); if (voice()) startListen(true); });
+  }
+  function repeatSlow() {
+    if (!waiting()) return;
+    if (c.i < 0) { reveal(); return; }
+    say([{ line: pick(CALL_AGAIN) }, { line: Object.assign({}, k.steps[c.i].q, { fast: 0, slow: 1 }) }], () => { if (voice()) startListen(true); });
   }
   function ask(i) {
-    c.i = i; c.miss = false; fb.textContent = ''; opts.innerHTML = ''; cq.textContent = ''; el.classList.remove('cask');
-    if (i < 0) return showOpts();
-    say([{ line: k.steps[i].q }], showOpts);
+    c.i = i; c.miss = false; c.helped = false; c.nudged = false;
+    fb.textContent = ''; opts.innerHTML = ''; opts.classList.remove('hid'); cq.textContent = ''; el.classList.remove('cask');
+    if (i < 0) return yourTurn();
+    say([{ line: k.steps[i].q }], yourTurn);
   }
   function choose(j, byVoice) {
-    if (c.st !== 'talk' || !el.classList.contains('cask')) return;
+    if (!waiting()) return;
+    stopListen(); clearTimeout(waitT);
     const o = stepOpts(c.i)[j], btn = opts.children[j];
-    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top;
+    if (!opts.classList.contains('hid') || !byVoice) opts.classList.remove('hid');
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top || innerHeight * .55;
     if (!o.ok) {
       btn.classList.add('bad'); btn.disabled = true; c.miss = true;
       sfx('bad'); buzz([30, 40, 30]);
-      fb.textContent = o.why ? (isEn() ? o.why[1] : o.why[0]) : '';
-      say([{ line: o, mine: true }, { line: pick(CALL_HUH) }], null);
-      if (c.i < 0) fb.textContent = t('callPickNote');
+      fb.textContent = c.i < 0 ? t('callPickNote') : o.why ? (isEn() ? o.why[1] : o.why[0]) : '';
+      const lines = [{ line: pick(CALL_HUH) }];
+      if (!byVoice) lines.unshift({ line: o, mine: true }); else bubble(o, true);
+      say(lines, () => { reveal(); if (voice()) startListen(false); });
       return;
     }
     el.classList.remove('cask');
+    opts.classList.remove('hid');
     opts.querySelectorAll('.opt').forEach(b => b.disabled = true); btn.classList.add('ok');
-    const gain = (c.miss ? 3 : 6) + (byVoice ? 4 : 0); c.xp = (c.xp || 0) + gain;
-    addXP(gain, x, y); burst(x, y, byVoice ? 30 : 14); sfx('ok'); buzz(15);
-    fb.textContent = byVoice ? t('callSaid') : (c.i < 0 && !(S.calls || []).length ? t('callPickNote') : '');
+    const fromMemory = byVoice && !c.helped;   // powiedziane z głowy, bez podpowiedzi
+    const gain = (c.miss ? 3 : 6) + (byVoice ? 4 : 0) + (fromMemory ? 4 : 0); c.xp = (c.xp || 0) + gain;
+    addXP(gain, x, y); burst(x, y, fromMemory ? 40 : byVoice ? 30 : 14); sfx('ok'); buzz(15);
+    fb.textContent = fromMemory ? t('callMemory') : byVoice ? t('callSaid') : (c.i < 0 && !(S.calls || []).length ? t('callPickNote') : '');
     const last = c.i === k.steps.length - 1;
     const lines = [];
     if (!byVoice) lines.push({ line: o, mine: true });             // swoją kwestię słyszysz od lektora, chyba że powiedziałeś ją sam
@@ -2948,10 +3048,10 @@ function renderCall(el, c) {
       if (c.st !== 'talk') return;
       opts.innerHTML = ''; cq.textContent = '';
       say(lines, () => last ? finish(true) : ask(c.i + 1));
-    }, 600);
+    }, byVoice ? 900 : 600);
   }
   function finish(ok) {
-    c.st = 'end'; clearInterval(clockT); stopRing();
+    c.st = 'end'; clearInterval(clockT); clearTimeout(waitT); stopRing(); stopListen(); hissOff();
     if (S.sound && AC) [[480, 0, .15], [480, .25, .15], [480, .5, .15]].forEach(x => tone(x[0], x[1], x[2], 'sine', .1));
     el.classList.remove('cask'); opts.innerHTML = ''; $('.ctools').style.display = 'none';
     cq.textContent = `${ok ? t('callEnded') : t('callHungUp')} · ${dur()}`; el.dataset.unit = '📞 ' + k.name;
@@ -2973,6 +3073,10 @@ function renderCall(el, c) {
   }
   function accept() {
     stopRing(); c.st = 'talk'; c.t0 = Date.now(); paint();
+    // dotknięcie "Odbierz" odblokowuje odtwarzacz rozmowy (iPhone wymaga gestu dla każdego odtwarzacza)
+    if (phoneLine()) { linePlayer.muted = true; linePlayer.src = 'audio/' + audioKey('e') + '.mp3'; const pr = linePlayer.play(); const back = () => { linePlayer.pause(); linePlayer.muted = false; }; if (pr) pr.then(back, back); else back(); }
+    if (AC && AC.state !== 'running') AC.resume().catch(() => {});
+    hissOn();
     clock(); clockT = setInterval(clock, 1000);
     ask(-1);
   }
@@ -2984,39 +3088,79 @@ function renderCall(el, c) {
     toast(t('callMissed')(k.name));
   }
 
-  /* Mikrofon: rozpoznawanie mowy pt-PT, dopasowanie do najbliższej odpowiedzi (toleruje akcenty i drobne błędy) */
-  function listen(btn) {
-    if (!el.classList.contains('cask') || btn.classList.contains('rec')) return;
+  /* Mikrofon: rozpoznawanie mowy pt-PT na żywo, dopasowanie do najbliższej odpowiedzi (toleruje akcenty i drobne błędy).
+     Cisza po pytaniu -> dzwoniący pyta "Estás aí?"; "pode repetir / mais devagar / como?" -> powtarza wolniej. */
+  function stopListen() {
+    if (rec) { const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) {} }
+    if (micBtn) micBtn.classList.remove('rec');
+    dropLive();
+  }
+  function startListen(auto) {
+    if (!SR || !waiting() || rec || !el._active) return;
     stopSpeech();
-    let rec; try { rec = new SR(); } catch (e) { return; }
-    rec.lang = 'pt-PT'; rec.interimResults = false; rec.maxAlternatives = 5;
-    btn.classList.add('rec'); btn.textContent = '🎤 ' + t('callListening');
-    const reset = () => { btn.classList.remove('rec'); btn.textContent = '🎤 ' + t('callMic'); };
-    rec.onresult = e => {
-      const heard = [...e.results[0]].map(r => r.transcript);
-      const list = stepOpts(c.i);
-      let best = -1, score = 0;
-      heard.forEach(h => list.forEach((o, j) => {
-        if (opts.children[j] && opts.children[j].disabled) return;
-        const a = deacc(normTxt(h)), b = deacc(normTxt(o.pt));
-        const sim = 1 - lev(a, b) / Math.max(a.length, b.length, 1);
-        if (sim > score) { score = sim; best = j; }
-      }));
-      if (best >= 0 && score >= .6) choose(best, true);
-      else fb.textContent = t('callHeard')(heard[0] || '…');
+    let r; try { r = new SR(); } catch (e) { return; }
+    r.lang = 'pt-PT'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+    rec = r; micBtn && micBtn.classList.add('rec');
+    let heard = null, spoke = false;
+    r.onresult = e => {
+      spoke = true;
+      const res = e.results[e.results.length - 1];
+      liveText([...e.results].map(x => x[0].transcript).join(' '));
+      if (res.isFinal) heard = [...res].map(x => x.transcript);
     };
-    rec.onerror = e => { reset(); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast(t('callNoMic')); };
-    rec.onend = reset;
-    try { rec.start(); } catch (e) { reset(); }
+    r.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        S.callVoice = false; save(); toast(t('callNoMic'));   // bez mikrofonu: dalej palcem
+      }
+    };
+    r.onend = () => {
+      if (rec !== r) return;
+      rec = null; micBtn && micBtn.classList.remove('rec'); dropLive();
+      if (!waiting()) return;
+      if (heard) return onHeard(heard);
+      if (!voice()) return reveal();
+      if (!spoke && auto && !c.nudged) { waitT = setTimeout(nudge, 1200); return; }   // cisza -> "Estás aí?"
+      reveal();
+    };
+    try { r.start(); } catch (e) { rec = null; micBtn && micBtn.classList.remove('rec'); reveal(); }
+  }
+  function onHeard(alts) {
+    const list = stepOpts(c.i);
+    let best = -1, score = 0;
+    alts.forEach(h => list.forEach((o, j) => {
+      if (opts.children[j] && opts.children[j].disabled) return;
+      const x = deacc(normTxt(h)), y = deacc(normTxt(o.pt));
+      const sim = 1 - lev(x, y) / Math.max(x.length, y.length, 1);
+      if (sim > score) { score = sim; best = j; }
+    }));
+    if (best >= 0 && score >= .6) return choose(best, true);
+    if (alts.some(isRepeatAsk)) return repeatSlow();
+    bubble({ pt: alts[0], pl: '', en: '' }, true);
+    fb.textContent = t('callHeard')(alts[0]);
+    say([{ line: pick(CALL_HUH) }], () => { reveal(); startListen(false); });
   }
 
   $('.cbtn.acc').onclick = e => { e.stopPropagation(); accept(); };
   $('.cbtn.dec').onclick = e => { e.stopPropagation(); decline(); };
   $('.ctool.hang').onclick = e => { e.stopPropagation(); if (c.st === 'talk') { tok++; clearTimeout(sayT); queue = []; after = null; stopSpeech(); finish(false); } };
   $('.ctool.hint').onclick = e => { e.stopPropagation(); el.classList.toggle('hint'); };
-  if (SR) $('.ctool.mic').onclick = e => { e.stopPropagation(); listen(e.currentTarget); };
-  c.play = () => { if (c.st === 'ring') startRing(); };
-  c.stop = () => { stopRing(); if (queue.length || after) { flush(); } stopSpeech(); };
+  $('.ctool.help').onclick = e => { e.stopPropagation(); if (waiting()) reveal(); };
+  $('.ctool.slow').onclick = e => { e.stopPropagation(); repeatSlow(); };
+  if (micBtn) micBtn.onclick = e => {
+    e.stopPropagation();
+    if (rec) return stopListen();
+    if (S.callVoice === false) { S.callVoice = true; save(); }   // ponowna próba z mikrofonem
+    startListen(false);
+  };
+  c.play = () => {
+    if (c.st === 'ring') startRing();
+    if (c.st === 'talk') { hissOn(); if (waiting() && voice() && opts.classList.contains('hid')) startListen(true); }
+  };
+  c.stop = () => {
+    stopRing(); stopListen(); clearTimeout(waitT); hissOff();
+    if (queue.length || after) flush();
+    stopSpeech();
+  };
   paint();
   return el;
 }

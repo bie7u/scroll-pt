@@ -15,10 +15,15 @@ Nauka portugalskiego (europejskiego, pt-PT) od zera w formie przewijanego feedu,
 - liczby jako system: ściągi z zasadami + karty „złóż liczbę z klocków” + quiz z losowymi liczbami 1–1000
 - słuchanie: karty „Ze słuchu” (całe zdanie bez tekstu, tempo ×1,12, 🐢 ×0,75), scenki w tempie ulicy (`fast: true`)
 - telefony od znajomych: co 8–12 kart dzwoni Inês, Tiago albo Marta i pyta o proste rzeczy (`CALLS` w `index.html`).
-  Odbierasz („Estou?”), słuchasz i odpowiadasz, wybierając zdanie albo mówiąc je do mikrofonu (rozpoznawanie mowy pt-PT
-  w przeglądarce, za głos dodatkowe XP). Zła odpowiedź = „Hã? Como?” i krótkie wyjaśnienie. Rozmowa pojawia się dopiero,
-  gdy znasz słowo z jej `req`. Nagrania nowych zdań: `node tools/call_audio.js lista.json && python3 tools/gen_audio.py
-  lista.json audio && node tools/call_audio.js --keys`
+  Rozmowa „na żywo”: po pytaniu mikrofon włącza się sam (rozpoznawanie mowy pt-PT w przeglądarce, potrzebny internet),
+  a gotowe odpowiedzi są ukryte do 💡. Cisza → „Estás aí?”, „pode repetir / mais devagar / como?” albo 🐢 → powtórka
+  wolniej. Za odpowiedź z głowy najwięcej XP. Bez mikrofonu odpowiadasz palcem. Głos brzmi jak w słuchawce (filtr pasma
+  telefonicznego i cichy szum linii). Rozmowa pojawia się dopiero, gdy znasz słowo z jej `req`.
+- głosy postaci w rozmowach: ElevenLabs, akcent z Portugalii (Inês = Claudia, Marta = Telma, Tiago = Rodrigo,
+  ty = Paulo; `CALL_VOICES` w `index.html`, identyfikatory w `tools/gen_el.py`). Pliki w `audio/call/`. Klucz API
+  w `~/.config/elevenlabs/key`, nigdy w repozytorium. Po dodaniu kwestii:
+  `node tools/call_audio.js /tmp/l.json && python3 tools/gen_audio.py /tmp/l.json audio` (zapasowy lektor),
+  `node tools/call_audio.js --el /tmp/e.json && python3 tools/gen_el.py /tmp/e.json`, na koniec `node tools/call_audio.js --keys`
 - system powtórek (przegródki): powtórki na dziś przed nowym materiałem, limit nowych słówek dziennie (domyślnie 10)
 - powtórki w komentarzach: wpisujesz odpowiedź po portugalsku, sprawdzanie toleruje brak akcentów i literówki
 - XP, combo, streak, cel dnia, skrzynki z nagrodami, rzadkie karty
