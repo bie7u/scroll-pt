@@ -142,7 +142,10 @@
   .call .bubble .bpl.shown, .call.hint .bubble .bpl { filter: none; }
   .cq { font-size: 15px; color: var(--muted); min-height: 18px; }
   .copts .opt { padding: 11px 14px; font-size: 16px; }
-  .copts .tr { display: none; font-size: 13px; font-weight: 500; opacity: .75; margin-top: 2px; }
+  .opt .tr { display: none; font-size: 13px; font-weight: 500; opacity: .8; margin-top: 2px; }
+  .answered .opt .tr { display: block; }
+  .card.answered .opt { padding-top: 7px; padding-bottom: 7px; }   /* miejsce na tłumaczenie, żeby karta nie urosła */
+  .card.answered .listen-btn { width: 58px; height: 58px; font-size: 26px; margin-bottom: 8px; transition: all .25s; }
   .call.hint .copts .tr { display: block; }
   .ctools { display: flex; gap: 8px; justify-content: center; }
   .ctool { border: 0; border-radius: 999px; padding: 9px 12px; white-space: nowrap; background: rgba(255,255,255,.16); color: #fff;
@@ -562,7 +565,7 @@ const UNITS = [
         note: 'W Portugalii „me” po czasowniku: ajudar-me. W Brazylii: me ajuda?', noteEn: 'In Portugal “me” goes after the verb: ajudar-me. In Brazil: me ajuda?',
         ex: ['Desculpe, pode ajudar-me? Estou perdido.', 'Przepraszam, może mi Pan(i) pomóc? Zgubiłem się.', 'Excuse me, can you help me? I’m lost.', 'pode ajudar-me'] },
     ] },
-  { id: 'num', title: 'Liczby 1–10', titleEn: 'Numbers 1–10', emoji: '🔢', bg: ['#6b1d5c', '#350d2d'],
+  { id: 'num', off: true, title: 'Liczby 1–10', titleEn: 'Numbers 1–10', emoji: '🔢', bg: ['#6b1d5c', '#350d2d'],
     intro: ['Liczby przydadzą się od razu: ceny, godziny, numer pokoju.'],
     introEn: ['Numbers are useful right away: prices, times, room numbers.'],
     items: [
@@ -863,7 +866,7 @@ const UNITS = [
       { pt: 'Domingo', pl: 'Niedziela', en: 'Sunday', say: 'dumĩgu',
         ex: ['No domingo muitas lojas estão fechadas.', 'W niedzielę wiele sklepów jest zamkniętych.', 'On Sunday many shops are closed.', 'domingo'] },
     ] },
-  { id: 'num2', title: 'Liczby do 1000', titleEn: 'Numbers up to 1000', emoji: '💯', bg: ['#6b1d5c', '#300a28'],
+  { id: 'num2', off: true, title: 'Liczby do 1000', titleEn: 'Numbers up to 1000', emoji: '💯', bg: ['#6b1d5c', '#300a28'],
     intro: ['Znasz już 1–10. Teraz kilka prostych zasad i policzysz do tysiąca.',
             'Na końcu działu czeka quiz z losowymi liczbami.'],
     introEn: ['You already know 1–10. A few simple rules and you’ll count to a thousand.',
@@ -1668,6 +1671,8 @@ function speakConj(it, from) {
 }
 
 const BY_ID = {}; ALL.forEach(it => { BY_ID[it.id] = it; });
+/* Działy z off: true są na razie wycofane (liczby): nie ma ich w planie ani w powtórkach, kod i nagrania zostają */
+const isOff = id => !!(BY_ID[id] && BY_ID[id].unit.off);
 
 /* =========================================================
    STAN (z bezpiecznym localStorage)
@@ -1843,7 +1848,8 @@ async function bootstrap() {
 /* Plan "nowych" kart: intro działu -> słówka -> puchar, między działami ciekawostki */
 const PLAN = [];
 UNITS.forEach((u, ui) => {
-  if (u.tip) { PLAN.push({ type: 'tip', unit: u, owner: UNITS.slice(ui + 1).find(x => x.items) }); return; }
+  if (u.off) return;
+  if (u.tip) { PLAN.push({ type: 'tip', unit: u, owner: UNITS.slice(ui + 1).find(x => x.items && !x.off) }); return; }
   PLAN.push({ type: 'intro', unit: u, owner: u });
   u.items.forEach(it => {
     if (it.tip) { PLAN.push({ type: 'tip', unit: Object.assign({ bg: u.bg }, it), owner: u }); return; }
@@ -1916,7 +1922,7 @@ function srsGrade(id, g, strong, wasReview) {
 function startDay() {
   const today = localDay(new Date());
   S.learned.forEach(id => { if (BY_ID[id] && !S.srs[id]) S.srs[id] = { box: 1, due: today, lapses: 0, last: null }; });
-  dueQueue = Object.keys(S.srs).filter(id => BY_ID[id] && S.srs[id].due <= today)
+  dueQueue = Object.keys(S.srs).filter(id => BY_ID[id] && !isOff(id) && S.srs[id].due <= today)
     .sort((a, b) => S.srs[a].box - S.srs[b].box || (S.srs[a].due < S.srs[b].due ? -1 : 1));
   if (S.day.date !== today) {
     dueQueue = dueQueue.slice(0, REVIEW_CAP);
@@ -1949,7 +1955,7 @@ function makeReview(id, review) {
 /* Ze słuchu: całe zdanie bez tekstu, w tempie bliższym ulicy; wybierasz znaczenie */
 function makeHear(id) {
   const item = BY_ID[id];
-  const learnedEx = ALL.filter(x => x !== item && x.ex && S.learned.includes(x.id));
+  const learnedEx = ALL.filter(x => x !== item && x.ex && !x.unit.off && S.learned.includes(x.id));
   const pool = learnedEx.length >= 3 ? learnedEx : ALL.filter(x => x !== item && x.ex);
   const tr2 = x => isEn() ? x.ex[2] : x.ex[1];
   const short = pool.filter(x => tr2(x).length <= 40);          // krótsze odpowiedzi mieszczą się na małych ekranach
@@ -2230,6 +2236,7 @@ function weightedLearned() {
   // słowa z błędami i polubione (❤️) pojawiają się częściej
   const pool = [];
   S.learned.forEach(id => {
+    if (isOff(id)) return;
     const w = 1 + (S.mistakes[id] || 0) * 2 + (S.saved.includes(id) ? 2 : 0) + (6 - ((S.srs[id] || {}).box || 1));
     for (let i = 0; i < w; i++) pool.push(id);
   });
@@ -2280,7 +2287,7 @@ function makeNumQuiz() {
   const item = mk(n);
   return { type: 'quiz', kind: pick(['pl2pt', 'listen']), gen: true, item, options: shuffle([item, ...[...near].filter(m => m !== n).map(mk)]) };
 }
-const numbersDone = () => S.learned.includes('num2:5');
+const numbersDone = () => !UNITS.find(u => u.id === 'num2').off && S.learned.includes('num2:5');
 /* Rozkład liczby na klocki: [[wartość, słowo], ...] łączone przez "e" */
 function numParts(n) {
   if (n === 1000) return [[1000, 'mil']];
@@ -2799,11 +2806,12 @@ function renderInner(c) {
       : `<div class="q-word ${(c.kind === 'pt2pl' ? it.pt : tr(it)).length > 16 ? 'long' : ''}">${esc(c.kind === 'pt2pl' ? it.pt : tr(it))}</div>`;
     const label = o => c.kind === 'conj' ? o.f : c.kind === 'hear' ? (isEn() ? o.ex[2] : o.ex[1]) : c.kind === 'pt2pl' ? tr(o) : o.pt;
     const longOpts = c.options.some(o => label(o).length > 22);
+    const trOpt = (c.kind === 'listen' || c.kind === 'pl2pt') && !c.gen;   // po odpowiedzi: co znaczy każda opcja
     el.innerHTML = `<div>
         <div class="tag">${c.kind === 'hear' ? '👂 ' + t('hearTag') : c.kind === 'conj' ? '🔁 ' + t('conjTag') : t('check')} · ${esc(titleOf(unit))}</div>
         <div class="q-prompt">${prompt}</div>
         ${head}
-        <div class="opts ${longOpts ? 'long' : ''}">${c.options.map((o, i) => `<button class="opt" data-i="${i}">${esc(label(o))}</button>`).join('')}</div>
+        <div class="opts ${longOpts ? 'long' : ''}">${c.options.map((o, i) => `<button class="opt" data-i="${i}">${esc(label(o))}${trOpt ? `<span class="tr">${esc(tr(o))}</span>` : ''}</button>`).join('')}</div>
         <div class="feedback"></div>
       </div>`;
     if (c.kind === 'listen') el.querySelector('.listen-btn').onclick = () => speak(it.pt);
@@ -2834,6 +2842,7 @@ function answer(el, c, i) {
     srsGrade(c.item.id, !ok ? 'again' : ms <= 6000 ? 'good' : 'hard', c.kind !== 'pt2pl', c.review);
   }
   const btns = el.querySelectorAll('.opt');
+  el.classList.add('answered');
   btns.forEach((b, j) => { b.disabled = true; if (c.options[j] === c.item) b.classList.add('ok'); });
   const fb = el.querySelector('.feedback');
   const r = btns[i].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top;
