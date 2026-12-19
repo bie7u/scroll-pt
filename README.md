@@ -92,6 +92,29 @@ Zachowanie:
 - Po powrocie do aplikacji sprawdza, czy inne urządzenie nie zapisało nowszego postępu (wygrywa nowszy).
 - Bez internetu postęp zapisuje się na telefonie i trafia do chmury przy następnym udanym zapisie.
 
+## Tryb korepetytora (pilotaż)
+
+Nauczyciel wpisuje zdania z lekcji w panelu `nauczyciel.html`, a uczniowie dostają je w feedzie jako karty
+z powtórkami (te same przegródki co słówka). Uczeń dołącza linkiem `index.html?join=KOD` i sam zakłada konto.
+Podgląd bez konta: `index.html?demo=klasa`.
+
+Jednorazowa konfiguracja:
+1. SQL Editor → wklej `supabase/klasa.sql` → Run. Tworzy grupy, zdania, reguły RLS i kubełek `tts` na nagrania.
+2. Nauczyciel zakłada zwykłe konto w appce, potem w SQL Editor:
+   `insert into public.teachers (user_id) select id from auth.users where email = 'adres@nauczyciela';`
+3. Lektor (opcjonalnie; bez niego zdania czyta głos telefonu): Edge Functions → Deploy a new function →
+   Via Editor → nazwa `tts` → wklej `supabase/functions/tts/index.ts` → Deploy. Potem Edge Functions → Secrets →
+   `ELEVENLABS_API_KEY` = klucz ElevenLabs. Klucz jest tylko na serwerze, nigdy w repo ani w appce.
+   Głosy: George (brytyjski) i Sarah (amerykański); zmiana przez sekrety `VOICE_EN_GB` / `VOICE_EN_US`.
+   Limit: 300 nagrań dziennie na nauczyciela (`TTS_DAILY_LIMIT`).
+
+Kto co widzi (RLS, testy w Postgresie przy dodawaniu): nauczyciel tylko swoje grupy, ich zdania i postęp
+swoich uczniów (odczyt); uczeń zdania swojej grupy i te przypisane do niego; obcy nic. Grupę może założyć
+tylko osoba z tabeli `teachers`. Dołączyć można wyłącznie kodem (funkcja `join_group`).
+
+W appce: `S.course` = `'pt'` albo `'class'`; zdania mają id `t:<uuid>`, więc powtórki obu kursów się nie mieszają.
+Przełącznik kursu jest w panelu dnia (📚), gdy konto należy do grupy. Nowe zdania appka dociąga przy powrocie do niej.
+
 ## Aplikacja na telefonie (PWA)
 
 - `manifest.webmanifest` + `icons/`: instalacja na ekranie głównym, pełny ekran, ikona i nazwa „Scroll PT”.

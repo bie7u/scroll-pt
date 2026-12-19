@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pl" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="google" content="notranslate">
+<meta name="theme-color" content="#0b1220">
+<title>Scroll · panel nauczyciela</title>
+<link rel="icon" href="icons/favicon-32.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<style>
+  :root { --bg: #0b1220; --card: #141d30; --line: #24304a; --text: #eef2ff; --muted: #9aa6c3; --accent: #22c55e; --warn: #f59e0b; --bad: #f87171; --hl: #fde047; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  header h1 { font-size: 20px; margin: 0; flex: 1; min-width: 180px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 17px; margin: 0 0 10px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select { width: 100%; background: #0e1628; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; }
+  textarea { min-height: 64px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button { background: var(--accent); color: #04230f; border: 0; border-radius: 10px; padding: 10px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.small { padding: 6px 10px; font-size: 14px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  .row > button, .row > .fit { flex: 0 0 auto; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .err { color: var(--bad); font-size: 14px; min-height: 1.2em; margin-top: 6px; }
+  .ok { color: var(--accent); }
+  .link { font-family: ui-monospace, monospace; font-size: 14px; word-break: break-all; background: #0e1628; border-radius: 8px; padding: 8px 10px; }
+  .item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; }
+  .item:first-of-type { border-top: 0; }
+  .item .txt { flex: 1; min-width: 0; }
+  .item .en { font-weight: 600; }
+  .item mark { background: transparent; color: var(--hl); }
+  .item .pl { color: var(--muted); font-size: 14px; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-right: 6px; }
+  .badge.voice { border-color: #14532d; color: var(--accent); }
+  .acts { display: flex; flex-direction: column; gap: 6px; }
+  .stud { border-top: 1px solid var(--line); padding: 10px 0; }
+  .stud:first-of-type { border-top: 0; }
+  .bar { height: 6px; background: #0e1628; border-radius: 6px; overflow: hidden; margin: 6px 0; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .trouble { font-size: 14px; color: var(--warn); }
+  details summary { cursor: pointer; color: var(--muted); margin-top: 10px; }
+  .hidden { display: none !important; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2b45; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; max-width: 90vw; z-index: 9; }
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Ładowanie…</p></main>
+<script>
+/* Panel nauczyciela: grupy, link zaproszenia, zdania dla uczniów, postęp uczniów.
+   Dane: supabase/klasa.sql (reguły RLS pilnują, kto co widzi). Lektor: Edge Function "tts". */
+const CLOUD = { url: 'https://agvopasasigldokpiejm.supabase.co', key: 'sb_publishable_Y2_Q94dy_DJzSBwgShJJAQ_WJS-qg4O' };
+const sb = supabase.createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'scroll-pt-auth' } });
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const G = { user: null, groups: [], gid: localStorage.getItem('scroll-teacher-group'), members: [], items: [], progress: {}, ttsOff: false };
+const group = () => G.groups.find(g => g.id === G.gid);
+const inviteLink = g => new URL('index.html?join=' + g.code, location.href).href;
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+function highlight(sentence, kw) {
+  const safe = esc(sentence);
+  if (!kw) return safe;
+  const i = safe.toLowerCase().indexOf(esc(kw).toLowerCase());
+  return i < 0 ? safe : safe.slice(0, i) + '<mark>' + safe.slice(i, i + esc(kw).length) + '</mark>' + safe.slice(i + esc(kw).length);
+}
+const ago = iso => {
+  if (!iso) return 'jeszcze nie';
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 60 ? `${m} min temu` : m < 1440 ? `${Math.round(m / 60)} godz. temu` : `${Math.round(m / 1440)} dni temu`;
+};
+
+/* ===== Logowanie (to samo konto co w appce) ===== */
+function showLogin(msg) {
+  app.innerHTML = `<header><h1>🎓 Panel nauczyciela</h1></header>
+    <form class="card" id="login">
+      <h2>Zaloguj się</h2><p class="muted">Tym samym kontem co w appce Scroll.</p>
+      <label>E-mail</label><input name="email" type="email" autocomplete="email" required>
+      <label>Hasło</label><input name="password" type="password" autocomplete="current-password" required>
+      <div class="err">${esc(msg || '')}</div>
+      <button>Zaloguj</button>
+    </form>`;
+  const f = document.getElementById('login');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const { data, error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+    if (error) { f.querySelector('.err').textContent = /invalid/i.test(error.message) ? 'Zły e-mail albo hasło.' : error.message; return; }
+    start(data.session.user);
+  };
+}
+async function start(user) {
+  G.user = user;
+  const { data: t, error } = await sb.from('teachers').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (error) { app.innerHTML = `<div class="card"><h2>Baza nie jest gotowa</h2><p class="muted">Brakuje tabel trybu klasy. Uruchom <b>supabase/klasa.sql</b> w Supabase (SQL Editor).</p><p class="err">${esc(error.message)}</p></div>`; return; }
+  if (!t) {
+    app.innerHTML = `<header><h1>🎓 Panel nauczyciela</h1><button class="ghost small" id="out">Wyloguj</button></header>
+      <div class="card"><h2>To konto nie ma jeszcze dostępu do panelu</h2>
+      <p>Zalogowano jako <b>${esc(user.email)}</b>. Panel jest na razie tylko dla nauczycieli z pilotażu.</p>
+      <p class="muted">Napisz do nas, a dodamy Ci dostęp.</p></div>`;
+    document.getElementById('out').onclick = logout;
+    return;
+  }
+  await loadGroups();
+}
+async function logout() { await sb.auth.signOut(); G.user = null; showLogin(); }
+
+/* ===== Dane ===== */
+async function loadGroups() {
+  const { data, error } = await sb.from('groups').select('*').eq('teacher_id', G.user.id).order('created_at');
+  if (error) { toast(error.message); return; }
+  G.groups = data || [];
+  if (!group()) G.gid = G.groups.length ? G.groups[0].id : null;
+  await loadGroup();
+}
+async function loadGroup() {
+  if (!G.gid) { render(); return; }
+  localStorage.setItem('scroll-teacher-group', G.gid);
+  const [m, it] = await Promise.all([
+    sb.from('group_members').select('user_id, nick, joined_at').eq('group_id', G.gid).order('joined_at'),
+    sb.from('group_items').select('*').eq('group_id', G.gid).order('created_at', { ascending: false }),
+  ]);
+  G.members = m.data || []; G.items = it.data || [];
+  G.progress = {};
+  if (G.members.length) {
+    const { data } = await sb.from('progress').select('user_id, state, updated_at').in('user_id', G.members.map(x => x.user_id));
+    (data || []).forEach(p => { G.progress[p.user_id] = p; });
+  }
+  render();
+}
+
+/* ===== Lektor: nagranie zdania w Edge Function (klucz ElevenLabs jest tylko na serwerze) ===== */
+async function record(item) {
+  if (G.ttsOff) return false;
+  const { data, error } = await sb.functions.invoke('tts', { body: { item_id: item.id } });
+  if (error || !data || !data.audio_url) {
+    let detail = '';
+    try { detail = error && error.context && (await error.context.json()).error; } catch (e) {}
+    if (!detail || /not set|not found|404|Failed to send/i.test(detail + (error && error.message))) G.ttsOff = true;   // lektor jeszcze niewłączony: nie próbujemy przy każdym zdaniu
+    toast(G.ttsOff ? 'Lektor jeszcze nie działa: uczniowie usłyszą głos telefonu.' : 'Nie udało się nagrać: ' + (detail || error.message));
+    return false;
+  }
+  item.audio_url = data.audio_url;
+  return true;
+}
+
+/* ===== Widok ===== */
+function render() {
+  const g = group();
+  app.innerHTML = `<header><h1>🎓 Panel nauczyciela</h1>
+      ${G.groups.length ? `<select id="gsel" class="fit" style="width:auto">${G.groups.map(x => `<option value="${x.id}" ${x.id === G.gid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
+      <button class="ghost small" id="out">Wyloguj</button></header>
+    ${g ? groupView(g) : ''}
+    <details class="card" ${G.groups.length ? '' : 'open'}><summary>${G.groups.length ? '＋ Nowa grupa' : 'Załóż pierwszą grupę'}</summary>
+      <form id="newg"><label>Nazwa grupy (widzą ją uczniowie)</label><input name="name" maxlength="60" placeholder="np. Angielski B1 – Ola i Kuba" required>
+      <label>Akcent lektora</label><select name="accent"><option value="en-GB">brytyjski</option><option value="en-US">amerykański</option></select>
+      <div class="err"></div><button>Załóż grupę</button></form></details>`;
+  document.getElementById('out').onclick = logout;
+  const sel = document.getElementById('gsel'); if (sel) sel.onchange = () => { G.gid = sel.value; loadGroup(); };
+  const ng = document.getElementById('newg');
+  ng.onsubmit = async e => {
+    e.preventDefault();
+    const { data, error } = await sb.from('groups').insert({ name: ng.name.value.trim(), accent: ng.accent.value }).select().single();
+    if (error) { ng.querySelector('.err').textContent = error.message; return; }
+    G.gid = data.id; toast('Grupa założona. Wyślij uczniom link zaproszenia.'); loadGroups();
+  };
+  if (g) bindGroup(g);
+}
+function groupView(g) {
+  const forOpts = `<option value="">cała grupa</option>` + G.members.map(m => `<option value="${m.user_id}">${esc(m.nick || 'uczeń')}</option>`).join('');
+  return `
+    <section class="card"><h2>Zaproś uczniów</h2>
+      <p class="muted">Uczeń (albo rodzic) otwiera link na telefonie, zakłada konto i od razu dostaje zdania z tej grupy.</p>
+      <div class="link" id="ilink">${esc(inviteLink(g))}</div>
+      <div class="row" style="margin-top:8px"><button class="small" id="copy">Kopiuj link</button>${navigator.share ? '<button class="small ghost" id="share">Udostępnij</button>' : ''}<span class="muted fit">Kod: <b>${esc(g.code)}</b></span></div>
+    </section>
+
+    <form class="card" id="add"><h2>Dodaj zdanie</h2>
+      <label>Zdanie po angielsku</label><textarea name="text" maxlength="300" placeholder="I've been meaning to call you." required></textarea>
+      <label>Tłumaczenie na polski</label><input name="translation" maxlength="300" placeholder="Od dawna chciałem do ciebie zadzwonić." required>
+      <div class="row"><div><label>Słowo kluczowe (opcjonalnie)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
+        <div><label>Dla kogo</label><select name="student">${forOpts}</select></div></div>
+      <p class="muted">Słowo kluczowe appka podświetli i zrobi z niego zadanie z luką.</p>
+      <div class="err"></div><button>Dodaj</button>
+      <details><summary>Wklej kilka zdań naraz</summary>
+        <p class="muted">Jedno zdanie w linii: <b>zdanie | tłumaczenie | słowo kluczowe</b> (słowo kluczowe można pominąć).</p>
+        <textarea name="bulk" style="min-height:120px" placeholder="She ran out of time. | Zabrakło jej czasu. | ran out of"></textarea>
+        <div class="err" id="berr"></div><button type="button" id="bulkgo" class="ghost">Dodaj wszystkie</button>
+      </details>
+    </form>
+
+    <section class="card"><h2>Uczniowie (${G.members.length})</h2>${G.members.length ? G.members.map(studentView).join('') : '<p class="muted">Nikt jeszcze nie dołączył. Wyślij link z góry.</p>'}</section>
+
+    <section class="card"><h2>Zdania (${G.items.length})</h2>${G.items.length ? G.items.map(itemView).join('') : '<p class="muted">Brak zdań. Dodaj pierwsze powyżej.</p>'}</section>`;
+}
+function itemView(it) {
+  const who = it.student_id ? (G.members.find(m => m.user_id === it.student_id) || {}).nick || 'uczeń' : null;
+  return `<div class="item" data-id="${it.id}"><div class="txt">
+      <div class="en">${highlight(it.text, it.keyword)}</div><div class="pl">${esc(it.translation)}</div>
+      <div>${who ? `<span class="badge">tylko: ${esc(who)}</span>` : ''}${it.audio_url ? '<span class="badge voice">🔊 lektor</span>' : '<span class="badge">🗣 głos telefonu</span>'}</div></div>
+    <div class="acts">${it.audio_url ? '<button class="small ghost" data-a="play">▶</button>' : '<button class="small ghost" data-a="rec">🎙 Nagraj</button>'}
+      <button class="small ghost" data-a="del">🗑</button></div></div>`;
+}
+function studentView(m) {
+  const p = G.progress[m.user_id], st = (p && p.state) || {}, srs = st.srs || {}, learned = new Set(st.learned || []);
+  const mine = G.items.filter(it => !it.student_id || it.student_id === m.user_id);
+  const seen = mine.filter(it => learned.has('t:' + it.id)), solid = seen.filter(it => (srs['t:' + it.id] || {}).box >= 3);
+  const trouble = seen.filter(it => (srs['t:' + it.id] || {}).lapses > 0).sort((a, b) => srs['t:' + b.id].lapses - srs['t:' + a.id].lapses).slice(0, 5);
+  return `<div class="stud"><div class="row"><b>${esc(m.nick || 'uczeń')}</b><span class="muted fit">ostatnio: ${ago(p && p.updated_at)}</span>
+      <button class="small ghost fit" data-rm="${m.user_id}">Usuń z grupy</button></div>
+    <div class="muted">Zdania widziane: ${seen.length} z ${mine.length} · zapamiętane na dłużej: ${solid.length}</div>
+    <div class="bar"><i style="width:${mine.length ? Math.round(seen.length / mine.length * 100) : 0}%"></i></div>
+    ${trouble.length ? `<div class="trouble">Do powtórki na lekcji: ${trouble.map(it => esc(it.text)).join(' · ')}</div>` : ''}</div>`;
+}
+function bindGroup(g) {
+  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteLink(g)); toast('Skopiowano link.'); } catch (e) { toast('Zaznacz link i skopiuj ręcznie.'); } };
+  const sh = document.getElementById('share');
+  if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Dołącz do mojej grupy w Scroll:', url: inviteLink(g) }).catch(() => {});
+  const f = document.getElementById('add');
+  const addOne = async (text, translation, keyword, student) => {
+    if (keyword && !text.toLowerCase().includes(keyword.toLowerCase())) throw new Error(`Słowa kluczowego „${keyword}” nie ma w zdaniu.`);
+    const { data, error } = await sb.from('group_items').insert({ group_id: g.id, text, translation, keyword: keyword || null, student_id: student || null }).select().single();
+    if (error) throw error;
+    G.items.unshift(data);
+    return data;
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const err = f.querySelector('.err'), btn = f.querySelector('button:not([type])'); err.textContent = ''; btn.disabled = true;
+    try {
+      const it = await addOne(f.text.value.trim(), f.translation.value.trim(), f.keyword.value.trim(), f.student.value);
+      const voiced = await record(it);
+      toast(voiced ? 'Dodano z lektorem 🔊' : 'Dodano.');
+      render(); document.querySelector('#add textarea[name=text]').focus();
+    } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+  };
+  document.getElementById('bulkgo').onclick = async () => {
+    const berr = document.getElementById('berr'); berr.textContent = '';
+    const lines = f.bulk.value.split('\n').map(l => l.trim()).filter(Boolean);
+    const bad = lines.findIndex(l => l.split('|').length < 2 || !l.split('|')[0].trim() || !l.split('|')[1].trim());
+    if (!lines.length) return;
+    if (bad >= 0) { berr.textContent = `Linia ${bad + 1}: potrzebne co najmniej „zdanie | tłumaczenie”.`; return; }
+    let n = 0;
+    for (const l of lines) {
+      const [text, translation, keyword] = l.split('|').map(x => (x || '').trim());
+      try { const it = await addOne(text, translation, keyword, f.student.value); await record(it); n++; }
+      catch (ex) { berr.textContent = `„${text}”: ${ex.message}`; break; }
+    }
+    toast(`Dodano ${n} z ${lines.length}.`); if (n) render();
+  };
+  app.querySelectorAll('.item').forEach(row => {
+    const it = G.items.find(x => x.id === row.dataset.id);
+    row.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      if (b.dataset.a === 'play') new Audio(it.audio_url).play();
+      if (b.dataset.a === 'rec') { b.disabled = true; G.ttsOff = false; if (await record(it)) { toast('Nagrano 🔊'); render(); } else b.disabled = false; }
+      if (b.dataset.a === 'del') {
+        if (!confirm('Usunąć to zdanie? Zniknie też z powtórek uczniów.')) return;
+        const { error } = await sb.from('group_items').delete().eq('id', it.id);
+        if (error) { toast(error.message); return; }
+        G.items = G.items.filter(x => x !== it); render();
+      }
+    });
+  });
+  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm('Usunąć ucznia z grupy? Przestanie dostawać nowe zdania.')) return;
+    const { error } = await sb.from('group_members').delete().eq('group_id', g.id).eq('user_id', b.dataset.rm);
+    if (error) { toast(error.message); return; }
+    loadGroup();
+  });
+}
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) start(data.session.user); else showLogin();
+})();
+</script>
+</body>
+</html>

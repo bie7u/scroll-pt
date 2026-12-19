@@ -1558,7 +1558,7 @@ const T = {
     capConj: v => `“${v}” in every person. Save it ❤ <span class="hash">#grammar #A1</span>`,
   },
 };
-const t = k => T[S.lang][k];
+const t = k => { const o = inClass() && CLS_T[S.lang]; return o && k in o ? o[k] : T[S.lang][k]; };
 const isEn = () => S.lang === 'en';
 const tr = o => isEn() ? (o.en || o.pl) : o.pl;                     // tłumaczenie słowa / zdania
 const noteOf = o => isEn() ? o.noteEn : o.note;
@@ -1732,6 +1732,7 @@ async function useAccount(user) {
   S = Object.assign(fresh(), state || {}, state ? {} : { lang });
   S.nick = (user.user_metadata && user.user_metadata.nick) || (user.email || '').split('@')[0];
   save(); await cloudSaveNow();
+  await loadClass(user);
   hideAuth(); startFeed();
   toast(migrated ? t('cloudMigrated') : t('hello')(S.nick));
 }
@@ -1751,6 +1752,13 @@ function continueAsGuest() {
 document.addEventListener('visibilitychange', async () => {
   if (!cloudUser) return;
   if (document.visibilityState === 'hidden') { cloudSaveNow(); return; }
+  if (CLASS.groups.length) loadClassItems().then(n => {
+    if (!n || !inClass()) return;
+    toast(ct('newItems')(n));
+    const idx = activeIndex();                                 // karty "czekamy na zdania" przed Tobą ustępują nowym zdaniom
+    while (feed.children.length - 1 > idx && feed.lastElementChild._card && feed.lastElementChild._card.type === 'tip') { io.unobserve(feed.lastElementChild); feed.removeChild(feed.lastElementChild); cardNo--; }
+    ensureBuffer();
+  }).catch(() => {});
   try {
     const remote = await cloudLoad(cloudUser);
     if (remote && remote.state && (remote.state.updatedAt || 0) > (S.updatedAt || 0) + 1000) {
@@ -1775,7 +1783,7 @@ function showAuth(mode) {
   mode = mode || 'login';
   const a = document.getElementById('auth');
   a.innerHTML = `<form class="authbox" novalidate>
-      <div class="big-emoji">🇵🇹</div><h2>Scroll PT</h2><p class="authsub">${t('authSub')}</p>
+      <div class="big-emoji">${pendingJoin() ? '🎓' : '🇵🇹'}</div><h2>Scroll PT</h2><p class="authsub">${pendingJoin() ? ct('joinInfo') : t('authSub')}</p>
       <div class="authtabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">${t('login')}</button>
         <button type="button" data-m="signup" class="${mode === 'signup' ? 'on' : ''}">${t('signup')}</button></div>
       ${mode === 'signup' ? `<input name="nick" placeholder="${t('nick')}" maxlength="24" autocomplete="nickname">` : ''}
@@ -1783,12 +1791,12 @@ function showAuth(mode) {
       <input name="password" type="password" placeholder="${t('password')}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" required>
       <div class="autherr"></div>
       <button type="submit" class="authgo">${mode === 'signup' ? t('signupBtn') : t('loginBtn')}</button>
-      <button type="button" class="authguest">${t('guest')}</button>
+      ${pendingJoin() ? '' : `<button type="button" class="authguest">${t('guest')}</button>`}
     </form>`;
   a.classList.add('show');
   const f = a.querySelector('form'), err = a.querySelector('.autherr'), go = a.querySelector('.authgo');
   a.querySelectorAll('.authtabs button').forEach(b => b.onclick = () => showAuth(b.dataset.m));
-  a.querySelector('.authguest').onclick = continueAsGuest;
+  if (a.querySelector('.authguest')) a.querySelector('.authguest').onclick = continueAsGuest;
   f.onsubmit = async e => {
     e.preventDefault(); err.textContent = '';
     const email = f.email.value.trim(), password = f.password.value, nick = f.nick ? f.nick.value.trim() : '';
@@ -1810,6 +1818,136 @@ function showAuth(mode) {
   };
 }
 function hideAuth() { document.getElementById('auth').classList.remove('show'); }
+
+/* =========================================================
+   TRYB KLASY: zdania od korepetytora (supabase/klasa.sql, panel: nauczyciel.html)
+   Uczeń dołącza linkiem index.html?join=KOD. Zdania z grupy stają się zwykłymi kartami
+   (id "t:<uuid>"), z tym samym systemem powtórek. S.course: 'pt' = portugalski, 'class' = zdania z grupy.
+   ========================================================= */
+const JOIN_KEY = 'scroll-pt-join';
+const CLASS = { groups: [], items: [] };
+const CLASS_UNIT = { id: 'class', title: 'Od nauczyciela', titleEn: 'From your teacher', emoji: '🎓', bg: ['#14532d', '#052e16'], items: [] };
+const CLASS_AUDIO = new Map();                  // tekst zdania -> { url, lang }
+function inClass() { return S.course === 'class' && CLASS.groups.length > 0; }
+const isClassId = id => typeof id === 'string' && id.startsWith('t:');
+const modeOk = id => inClass() ? isClassId(id) && !!BY_ID[id] : !isClassId(id);
+const classItems = () => CLASS_UNIT.items;
+const pendingJoin = () => { try { return localStorage.getItem(JOIN_KEY); } catch (e) { return null; } };
+(function grabJoinCode() {                      // ?join=KOD z linku nauczyciela: zapamiętujemy do czasu zalogowania
+  const m = /[?&]join=([A-Za-z0-9]{4,12})/.exec(location.search);
+  if (!m) return;
+  try { localStorage.setItem(JOIN_KEY, m[1].toUpperCase()); } catch (e) {}
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+})();
+const CLS_T = {
+  pl: { newWord: 'Nowe zdanie', qSay: 'Jak to powiesz po angielsku?', askTranslate: 'Jak powiesz to po angielsku?',
+        praise: ['Great! 🎉', 'Perfect! ✨', 'Well done! 👏', 'Excellent! 💪', 'Nice! 🙌'],
+        capLearn: x => [`Z ostatniej lekcji: <b>${x}</b> 🎓`, `Zapamiętaj: <b>${x}</b> 💡`, `Nowe zdanie od nauczyciela: <b>${x}</b>`],
+        tagLearn: '#angielski', start: '🎓 Zdania z lekcji', limitT: n => `${n} nowych zdań zrobione!`,
+        dayNew: (d, n) => `Nowe zdania: ${d}/${n || '∞'}`, limitSet: n => n ? `Limit: ${n} nowych zdań dziennie` : 'Bez limitu nowych zdań',
+        ttsNoPt: 'Telefon nie przeczytał zdania. Android: Ustawienia → Zamiana tekstu na mowę → zainstaluj angielski. iPhone: Ustawienia → Dostępność → Treść mówiona → Głosy → Angielski.' },
+  en: { newWord: 'New sentence', qSay: 'How do you say it in English?', askTranslate: 'How do you say it in English?',
+        praise: ['Great! 🎉', 'Perfect! ✨', 'Well done! 👏', 'Excellent! 💪', 'Nice! 🙌'],
+        capLearn: x => [`From your last lesson: <b>${x}</b> 🎓`, `Remember this: <b>${x}</b> 💡`, `New sentence from your teacher: <b>${x}</b>`],
+        tagLearn: '#english', start: '🎓 Sentences from class', limitT: n => `${n} new sentences done!`,
+        dayNew: (d, n) => `New sentences: ${d}/${n || '∞'}`, limitSet: n => n ? `Limit: ${n} new sentences a day` : 'No limit on new sentences',
+        ttsNoPt: 'The phone didn’t read the sentence. Android: Settings → Text-to-speech → install English. iPhone: Settings → Accessibility → Spoken Content → Voices → English.' },
+};
+const CLS_TXT = {
+  pl: { joined: g => `Dołączono do grupy „${g}” 🎓`, joinErr: 'Nie znaleziono grupy z tego linku. Poproś nauczyciela o nowy.',
+        joinInfo: 'Dołączasz do grupy nauczyciela. Załóż konto albo zaloguj się, żeby zdania z lekcji trafiały do Twojego feedu.',
+        emptyT: 'Czekamy na zdania z lekcji', emptyS: 'Twój nauczyciel nie dodał jeszcze zdań. Pojawią się tutaj same, gdy tylko je wpisze.',
+        newItems: n => `Nowe zdania od nauczyciela: ${n} 🎓`, course: 'Czego się uczysz', coursePt: '🇵🇹 Portugalski' },
+  en: { joined: g => `You joined “${g}” 🎓`, joinErr: 'Group from this link not found. Ask your teacher for a new one.',
+        joinInfo: 'You are joining your teacher’s group. Sign up or log in so sentences from class land in your feed.',
+        emptyT: 'Waiting for sentences from class', emptyS: 'Your teacher hasn’t added any sentences yet. They will show up here as soon as they do.',
+        newItems: n => `New sentences from your teacher: ${n} 🎓`, course: 'What you’re learning', coursePt: '🇵🇹 Portuguese' },
+};
+const ct = k => CLS_TXT[S.lang][k];
+function classItemFrom(row, accent) {
+  const id = 't:' + row.id;
+  const it = BY_ID[id] || { id, unit: CLASS_UNIT, cls: true, say: '' };
+  Object.assign(it, { pt: row.text, pl: row.translation, en: row.translation, ex: [row.text, row.translation, row.translation, row.keyword || undefined], audio: row.audio_url || null, accent, at: row.created_at });
+  CLASS_AUDIO.set(row.text.replace(/…/g, '').trim(), { url: it.audio, lang: accent });
+  return it;
+}
+/* Zdania z grup ucznia; zwraca, ile przybyło nowych */
+async function loadClassItems() {
+  if (!sb || !CLASS.groups.length) return 0;
+  const ids = CLASS.groups.map(g => g.id), accent = Object.fromEntries(CLASS.groups.map(g => [g.id, g.accent]));
+  const { data, error } = await sb.from('group_items').select('id, group_id, text, keyword, translation, audio_url, created_at').in('group_id', ids).order('created_at');
+  if (error) throw error;
+  const before = new Set(classItems().map(it => it.id));
+  const list = (data || []).map(r => classItemFrom(r, accent[r.group_id]));
+  const keep = new Set(list.map(it => it.id));
+  classItems().forEach(it => { if (!keep.has(it.id)) { delete BY_ID[it.id]; const i = ALL.indexOf(it); if (i >= 0) ALL.splice(i, 1); } });   // usunięte przez nauczyciela
+  list.forEach(it => { if (!BY_ID[it.id]) { BY_ID[it.id] = it; ALL.push(it); } });
+  CLASS_UNIT.items = list; CLASS.items = list;
+  return list.filter(it => !before.has(it.id)).length;
+}
+/* Po zalogowaniu: dołączenie kodem z linku, potem grupy i zdania */
+async function loadClass(user) {
+  const code = pendingJoin();
+  if (code) {
+    try { localStorage.removeItem(JOIN_KEY); } catch (e) {}
+    const { data, error } = await sb.rpc('join_group', { p_code: code, p_nick: S.nick || null });
+    if (error || !data || !data.length) toast(ct('joinErr'));
+    else { S.course = 'class'; save(); toast(ct('joined')(data[0].name)); }
+  }
+  try {
+    const { data, error } = await sb.from('group_members').select('group_id, groups(id, name, accent)').eq('user_id', user.id);
+    if (error) throw error;
+    CLASS.groups = (data || []).map(r => r.groups).filter(Boolean);
+    if (CLASS.groups.length) { CLASS_UNIT.title = CLASS_UNIT.titleEn = CLASS.groups[0].name; await loadClassItems(); }
+  } catch (e) { CLASS.groups = []; }            // bez tabel klasy (stara baza) appka działa jak dotąd
+  if (!CLASS.groups.length && S.course === 'class') S.course = 'pt';
+}
+function classEmptyCard() {
+  return { type: 'tip', unit: { emoji: '⏳', title: ct('emptyT'), text: [ct('emptyS')], bg: CLASS_UNIT.bg } };
+}
+/* Feed w trybie klasy: powtórki na dziś, quiz co ~3 karty, nowe zdania w kolejności dodania */
+function nextClassCard() {
+  const dueIdx = reviewQueue.findIndex(r => r.due <= cardNo && BY_ID[r.id]);
+  if (dueIdx >= 0) { const r = reviewQueue.splice(dueIdx, 1)[0]; sinceQuiz = 0; return makeQuiz(r.id); }
+  if (!S.installAsked && S.seen >= 25 && !isStandalone()) { S.installAsked = true; save(); return { type: 'install', unit: { emoji: '📲', title: '', bg: ['#1d3b8b', '#0b163a'] } }; }
+  while (dueQueue.length && !BY_ID[dueQueue[0]]) dueQueue.shift();
+  if (dueQueue.length) { sinceQuiz = 0; return makeReview(dueQueue.shift(), true); }
+  const learned = S.learned.filter(isClassId).filter(id => BY_ID[id]);
+  if (learned.length >= 2 && sinceQuiz >= 3) { sinceQuiz = 0; return makeQuiz(pick(weightedLearned())); }
+  const nw = classItems().find(it => !S.learned.includes(it.id));
+  if (nw) {
+    if (newLimitReached()) { if (!S.day.limitShown) { S.day.limitShown = true; save(); return { type: 'limit', unit: { emoji: '✅', title: '', bg: ['#0a6b4a', '#03301f'] } }; } }
+    else {
+      S.learned.push(nw.id); srsNew(nw.id); S.day.newCount++; paintDay(); sinceQuiz++; save();
+      return { type: 'learn', item: nw, owner: CLASS_UNIT };
+    }
+  }
+  if (!learned.length) return classEmptyCard();
+  sinceQuiz = 0;
+  return makeReview(pick(weightedLearned()), false);
+}
+/* Podgląd trybu klasy bez konta: index.html?demo=klasa (osobny zapis, nie miesza się z prawdziwym postępem) */
+function startClassDemo() {
+  storageKey = 'scroll-pt-demo';
+  S = Object.assign(fresh(), loadLocal(storageKey) || {}, { course: 'class' });
+  CLASS.groups = [{ id: 'demo', name: 'Demo: angielski', accent: 'en-GB' }];
+  CLASS_UNIT.title = CLASS_UNIT.titleEn = CLASS.groups[0].name;
+  const rows = [
+    ['I’ve been meaning to call you.', 'meaning to', 'Od dawna chciałem do ciebie zadzwonić.'],
+    ['Could you give me a hand with this?', 'give me a hand', 'Możesz mi z tym pomóc?'],
+    ['It’s not worth the hassle.', 'worth', 'Nie warto się tym przejmować.'],
+    ['I’m looking forward to the weekend.', 'looking forward to', 'Nie mogę się doczekać weekendu.'],
+    ['She ran out of time.', 'ran out of', 'Zabrakło jej czasu.'],
+  ];
+  const list = rows.map((r, i) => classItemFrom({ id: 'demo' + i, text: r[0], keyword: r[1], translation: r[2], audio_url: null, created_at: '' }, 'en-GB'));
+  list.forEach(it => { BY_ID[it.id] = it; ALL.push(it); });
+  CLASS_UNIT.items = CLASS.items = list;
+  hideAuth(); startFeed();
+}
+function setCourse(course) {
+  if (S.course === course) return;
+  S.course = course; save(); startFeed();
+}
 
 /* ===== Aplikacja na ekranie telefonu (PWA) ===== */
 let installEvt = null;
@@ -1835,13 +1973,15 @@ async function doInstall() {
 async function bootstrap() {
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (isStandalone() && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // mniejsze ryzyko, że system wyczyści dane
+  if (/[?&]demo=klasa/.test(location.search)) { startClassDemo(); return; }
   if (!cloudOn()) { startFeed(); return; }
   try {
     sb = window.supabase.createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'scroll-pt-auth' } });
     const { data } = await sb.auth.getSession();
     if (data && data.session) { await useAccount(data.session.user); return; }
   } catch (e) { toast(t('cloudErr')); startFeed(); return; }
-  if (localStorage.getItem(GUEST_KEY)) startFeed(); else showAuth('login');
+  if (pendingJoin()) showAuth('signup');
+  else if (localStorage.getItem(GUEST_KEY)) startFeed(); else showAuth('login');
 }
 
 
@@ -1922,7 +2062,7 @@ function srsGrade(id, g, strong, wasReview) {
 function startDay() {
   const today = localDay(new Date());
   S.learned.forEach(id => { if (BY_ID[id] && !S.srs[id]) S.srs[id] = { box: 1, due: today, lapses: 0, last: null }; });
-  dueQueue = Object.keys(S.srs).filter(id => BY_ID[id] && !isOff(id) && S.srs[id].due <= today)
+  dueQueue = Object.keys(S.srs).filter(id => BY_ID[id] && !isOff(id) && modeOk(id) && S.srs[id].due <= today)
     .sort((a, b) => S.srs[a].box - S.srs[b].box || (S.srs[a].due < S.srs[b].due ? -1 : 1));
   if (S.day.date !== today) {
     dueQueue = dueQueue.slice(0, REVIEW_CAP);
@@ -1943,7 +2083,7 @@ function makeReview(id, review) {
   const item = BY_ID[id], box = (S.srs[id] || {}).box || 1;
   let c;
   const r = Math.random();
-  if (item.ex && S.learned.length >= 12 && r < .22) c = makeHear(id);                 // słuchanie całych zdań
+  if (item.ex && (item.cls ? classItems().length >= 3 : S.learned.length >= 12) && r < .22) c = makeHear(id);                 // słuchanie całych zdań
   else if (r < (review ? .45 : .30)) c = makeAsk(id);   // pisanie męczy: w ćwiczeniach dodatkowych rzadziej
   else {
     c = makeQuiz(id);
@@ -1955,8 +2095,9 @@ function makeReview(id, review) {
 /* Ze słuchu: całe zdanie bez tekstu, w tempie bliższym ulicy; wybierasz znaczenie */
 function makeHear(id) {
   const item = BY_ID[id];
-  const learnedEx = ALL.filter(x => x !== item && x.ex && !x.unit.off && S.learned.includes(x.id));
-  const pool = learnedEx.length >= 3 ? learnedEx : ALL.filter(x => x !== item && x.ex);
+  const same = x => x !== item && x.ex && !!x.cls === !!item.cls;
+  const learnedEx = ALL.filter(x => same(x) && !x.unit.off && S.learned.includes(x.id));
+  const pool = learnedEx.length >= 3 ? learnedEx : ALL.filter(same);
   const tr2 = x => isEn() ? x.ex[2] : x.ex[1];
   const short = pool.filter(x => tr2(x).length <= 40);          // krótsze odpowiedzi mieszczą się na małych ekranach
   return { type: 'quiz', kind: 'hear', item, options: shuffle([item, ...shuffle(short.length >= 3 ? short : pool).slice(0, 3)]) };
@@ -2012,6 +2153,7 @@ const SEED_COMMENTS = [
 ];
 function seedComments(c) {
   if (c.type === 'ask' && !c.done) return [];                // nie zdradzamy odpowiedzi przed próbą
+  if (inClass()) return [];                                  // zdania nauczyciela: tylko własne komentarze
   if (!c.seeds) {
     const key = (c.item && (c.item.id || c.item.pt)) || (c.video && c.video.id) || (c.call && c.call.id) || (c.unit && c.unit.title) || c.type;
     const h = hash(key + 'cm'), n = 2 + h % 2, list = [];
@@ -2094,6 +2236,9 @@ function openDayPanel() {
       <h2>📚 ${t('dayTitle')}</h2>
       <p>${t('dayReviews')(S.day.reviewDone, S.day.reviewTotal)}<br>${t('dayNew')(S.day.newCount, S.newLimit)}</p>
       <div class="boxes">${boxes.map((n, i) => `<div class="box"><i style="height:${Math.round(n / maxB * 60) + 4}px"></i><b>${n}</b><small>${t('boxNames')[i]}</small></div>`).join('')}</div>
+      ${CLASS.groups.length ? `<p class="lim">${ct('course')}</p><div class="limits courses">
+        <button data-course="class" class="${inClass() ? 'on' : ''}">🎓 ${esc(CLASS.groups[0].name)}</button>
+        <button data-course="pt" class="${inClass() ? '' : 'on'}">${ct('coursePt')}</button></div>` : ''}
       <p class="lim">${t('limitLabel')}</p>
       <div class="limits">${[5, 10, 20, 0].map(n => `<button data-n="${n}" class="${S.newLimit === n ? 'on' : ''}">${n || '∞'}</button>`).join('')}</div>
       <div class="acct">${cloudUser ? `👤 <b>${esc(S.nick || '')}</b> · ☁️ ${t('cloudSaved')} <button class="logoutbtn">${t('logout')}</button>`
@@ -2104,6 +2249,8 @@ function openDayPanel() {
       <p style="margin-top:18px;font-size:13px">${t('tapContinue')}</p></div>`;
   o.classList.add('show'); clearTimeout(celebrate._t);
   o.onclick = e => {
+    const cb = e.target.closest('[data-course]');
+    if (cb) { o.classList.remove('show'); setCourse(cb.dataset.course); return; }
     const lb = e.target.closest('.limits button');
     if (lb) { S.newLimit = +lb.dataset.n; save(); paintDay(); toast(t('limitSet')(S.newLimit)); o.classList.remove('show'); feed.lastElementChild && ensureBuffer(); return; }
     if (e.target.closest('.resetbtn')) { o.classList.remove('show'); doReset(); return; }
@@ -2236,7 +2383,7 @@ function weightedLearned() {
   // słowa z błędami i polubione (❤️) pojawiają się częściej
   const pool = [];
   S.learned.forEach(id => {
-    if (isOff(id)) return;
+    if (isOff(id) || !BY_ID[id] || !modeOk(id)) return;
     const w = 1 + (S.mistakes[id] || 0) * 2 + (S.saved.includes(id) ? 2 : 0) + (6 - ((S.srs[id] || {}).box || 1));
     for (let i = 0; i < w; i++) pool.push(id);
   });
@@ -2250,7 +2397,8 @@ function makeQuiz(id) {
     if (Math.random() < .45) return makeConjQuiz(id);
   }
   const sameUnit = wordsOf(item.unit).filter(x => x !== item);
-  const others = shuffle(sameUnit.length >= 3 ? sameUnit : ALL.filter(x => x !== item)).slice(0, 3);
+  if (item.cls && sameUnit.length < 1) return makeAsk(id);
+  const others = shuffle(sameUnit.length >= 3 || item.cls ? sameUnit : ALL.filter(x => x !== item && !x.cls)).slice(0, 3);
   const kind = pick(/^num/.test(item.unit.id) ? ['pt2pl', 'pl2pt', 'listen'] : ['pt2pl', 'pl2pt', 'listen', 'pt2pl']);
   return { type: 'quiz', kind, item, options: shuffle([item, ...others]) };
 }
@@ -2302,6 +2450,7 @@ const numCard = () => Math.random() < .5 ? makeNumQuiz() : { type: 'build', n: r
 
 function nextCard() {
   cardNo++;
+  if (inClass()) return nextClassCard();
   // 1) zaległa powtórka po błędzie
   const dueIdx = reviewQueue.findIndex(r => r.due <= cardNo);
   if (dueIdx >= 0) { const r = reviewQueue.splice(dueIdx, 1)[0]; sinceQuiz = 0; return makeQuiz(r.id); }
@@ -2360,19 +2509,19 @@ if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged 
 let ttsWarned = false;
 let currentUtt = null, ttsUnlocked = false, ttsFailures = 0, speakGen = 0, speakTimer = null, ttsTapAsked = false;
 const IS_ANDROID = /android/i.test(navigator.userAgent);
-function speakTTS(text, pitch, onend) {
+function speakTTS(text, pitch, onend, lang) {
   if (!('speechSynthesis' in window)) { if (!ttsWarned) { ttsWarned = true; toast(t('noTTS')); } return; }
   const ss = speechSynthesis;
   if (!voice) pickVoice();                                   // głosy w niektórych telefonach ładują się z opóźnieniem
   const u = new SpeechSynthesisUtterance(text.replace(/…/g, ''));
-  u.lang = voice ? voice.lang.replace('_', '-') : 'pt-PT';
-  if (voice && !IS_ANDROID) u.voice = voice;                 // Android: tylko język, wybór głosu zostaje telefonowi (wskazany głos bywa niemy)
+  u.lang = lang || (voice ? voice.lang.replace('_', '-') : 'pt-PT');
+  if (voice && !IS_ANDROID && !lang) u.voice = voice;                 // Android: tylko język, wybór głosu zostaje telefonowi (wskazany głos bywa niemy)
   u.rate = .85; u.pitch = pitch || 1;
   let done = false; const finish = () => { if (done) return; done = true; if (currentUtt === u) currentUtt = null; if (onend) onend(); };
   u.onend = finish;
   u.onerror = e => {
     if (e.error === 'not-allowed') { if (!ttsTapAsked) { ttsTapAsked = true; toast(t('ttsTap')); } }   // Chrome: mowa dopiero po dotknięciu
-    else if (e.error !== 'interrupted' && e.error !== 'canceled' && ++ttsFailures === 1) toast(voice ? t('ttsFail') : t('ttsNoPt'));
+    else if (e.error !== 'interrupted' && e.error !== 'canceled' && ++ttsFailures === 1) toast(lang ? t('ttsNoPt') : voice ? t('ttsFail') : t('ttsNoPt'));
     finish();
   };
   currentUtt = u;                                            // Safari potrafi skasować wypowiedź bez odwołania do niej
@@ -2402,6 +2551,17 @@ function stopSpeech() {
 }
 function speak(text, pitch, onend, rate) {
   const norm = text.replace(/…/g, '').trim();
+  const ca = CLASS_AUDIO.get(norm);                          // zdanie od nauczyciela: nagranie z chmury albo głos telefonu
+  if (ca) {
+    if (!ca.url) return speakTTS(text, pitch, onend, ca.lang);
+    stopSpeech();
+    const tok = playToken, pl = window.player0;
+    pl.src = ca.url; pl.playbackRate = rate || 1; pl.preservesPitch = pl.webkitPreservesPitch = true;
+    pl.onended = () => { if (tok === playToken && onend) onend(); };
+    pl.onerror = () => { if (tok === playToken) { playToken++; speakTTS(text, pitch, onend, ca.lang); } };
+    const pr = pl.play(); if (pr) pr.catch(err => { if (tok === playToken && err && err.name === 'NotAllowedError' && onend) onend(); });
+    return;
+  }
   let files = AUDIO_KEYS.has(audioKey(norm)) ? [audioKey(norm)] : null;
   if (!files) { const ks = norm.split(/\s+/).map(audioKey); if (ks.length > 1 && ks.every(k => AUDIO_KEYS.has(k))) files = ks; }
   if (!files) return speakTTS(text, pitch, onend);
@@ -2465,6 +2625,7 @@ function render(c) { return decorate(renderInner(c), c); }
 
 /* ===== Opakowanie w "post": autor, podpis, polubienia ===== */
 function authorFor(c) {
+  if (inClass() && !(c.type === 'install')) return { h: CLASS_UNIT.title, av: '🎓', c: '#15803d', cls: true };
   if (c.type === 'video') return AUTHORS[c.video.author];
   if (c.type === 'call') return AUTHORS[c.call.who];
   if (c.type === 'yt') return { h: c.short.ch, av: '▶️', c: '#cc0000', ext: true };
@@ -2503,7 +2664,7 @@ function caption(c) {
 function decorate(el, c) {
   const a = authorFor(c);
   const key = (c.item && (c.item.id || c.item.pt)) || (c.video && c.video.id) || (c.call && c.call.id) || (c.unit && c.unit.title) || '';
-  const base = a.ext ? 0 : 120 + hash(key + c.type) % 9000;   // stała "liczba polubień"; przy cudzych filmach bez zmyślonych liczb
+  const base = a.ext || a.cls ? 0 : 120 + hash(key + c.type) % 9000;   // stała "liczba polubień"; przy cudzych filmach bez zmyślonych liczb
   if (c.ago === undefined) c.ago = Math.floor(Math.random() * 6);
   const isLearn = c.type === 'learn' || c.type === 'sentence';
   let liked = isLearn ? S.saved.includes(c.item.id) : !!c.liked;
@@ -2512,7 +2673,7 @@ function decorate(el, c) {
   const meta = document.createElement('div'); meta.className = 'post-meta';
   meta.innerHTML = `<div class="author"><span class="av" style="background:${a.c}">${a.av}</span><b>${esc(a.h)}</b>
       ${a.ext ? '' : `<span class="ago">· ${t('ago')[c.ago]}</span>`}
-      ${a === AUTHORS.app || a.ext ? '' : `<button class="follow ${following ? 'on' : ''}">${following ? t('following') : t('follow')}</button>`}</div>
+      ${a === AUTHORS.app || a.ext || a.cls ? '' : `<button class="follow ${following ? 'on' : ''}">${following ? t('following') : t('follow')}</button>`}</div>
     <div class="caption">${caption(c)}</div>`;
   el.appendChild(meta);
 
@@ -2546,7 +2707,8 @@ function decorate(el, c) {
   if (speakable) actions.querySelector('[data-a=speak]').onclick = () => c.type === 'conj' ? speakConj(c.item) : speak(speakText);
   actions.querySelector('[data-a=comment]').onclick = () => openComments(el, c);
   actions.querySelector('[data-a=share]').onclick = () => {
-    const txt = c.type === 'sentence' ? `🇵🇹 ${c.item.ex[0]} = ${isEn() ? c.item.ex[2] : c.item.ex[1]}` : c.item ? `🇵🇹 ${c.item.pt} = ${tr(c.item)}` : t('shareText');
+    const flag = c.item && c.item.cls ? '🎓' : '🇵🇹';
+    const txt = c.type === 'sentence' ? `${flag} ${c.item.ex[0]} = ${isEn() ? c.item.ex[2] : c.item.ex[1]}` : c.item ? `${flag} ${c.item.pt} = ${tr(c.item)}` : t('shareText');
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else toast(t('shareMobile'));
   };
   const fb = meta.querySelector('.follow');
@@ -2720,8 +2882,8 @@ function renderInner(c) {
     const it = c.item, note = noteOf(it);
     el.innerHTML = `<div>
         <div class="tag">${t('newWord')} · ${esc(titleOf(unit))}</div>
-        <h1 class="pt">${esc(it.pt)}</h1>
-        <div class="say">${t('say')}: <b>[${esc(sayOf(it))}]</b></div>
+        ${it.cls ? `<h2 class="sent">${highlight(it.pt, it.ex[3])}</h2>` : `<h1 class="pt">${esc(it.pt)}</h1>`}
+        ${it.say ? `<div class="say">${t('say')}: <b>[${esc(sayOf(it))}]</b></div>` : ''}
         <div class="pl ${c.revealed ? 'shown' : ''}">${esc(tr(it))}</div>
         <div class="reveal-hint" style="${c.revealed ? 'visibility:hidden' : ''}">${t('tapReveal')}</div>
         ${note ? `<div class="note">💡 ${esc(note)}</div>` : ''}
@@ -2825,7 +2987,7 @@ function renderInner(c) {
   // zdjęcia: intro działu, słówko, quiz "jak to powiesz" (zdjęcie nie zdradza tam odpowiedzi)
   const own = c.type === 'intro' ? 'U:' + unit.id
             : (c.type === 'learn' || c.type === 'sentence' || c.type === 'conj' || (c.type === 'quiz' && c.kind === 'pl2pt' && !c.gen)) ? c.item.id : null;
-  applyPhoto(el, own && PHOTOS[own] ? own : genericPhoto(c), c.type !== 'learn' && c.type !== 'intro');
+  if (!inClass()) applyPhoto(el, own && PHOTOS[own] ? own : genericPhoto(c), c.type !== 'learn' && c.type !== 'intro');
 
   if (cardNo === 1 && feed.children.length === 0) {
     const h = document.createElement('div'); h.className = 'swipe-hint'; h.textContent = t('swipe');
@@ -3441,7 +3603,9 @@ const io = new IntersectionObserver(entries => {
     if (c.seen) return;
     c.seen = true; c.shownAt = Date.now();
     S.seen++; save();
-    document.getElementById('progress').style.width = Math.min(100, S.step / PLAN.length * 100) + '%';
+    document.getElementById('progress').style.width = (inClass()
+      ? Math.min(100, classItems().filter(it => S.learned.includes(it.id)).length / Math.max(1, classItems().length) * 100)
+      : Math.min(100, S.step / PLAN.length * 100)) + '%';
     if (c.type === 'learn') addXP(2);
     if (c.type === 'done') { addXP(50, innerWidth / 2, innerHeight * .55); burst(innerWidth / 2, innerHeight * .4, 120, true); sfx('combo'); buzz([20, 30, 60]); }
     if (c.type === 'rare' && !S.rares.includes(c.item.pt)) {
@@ -3526,7 +3690,7 @@ function startFeed() {
   syncPlan(); startDay(); paintDay(); ensureBuffer(); feed.scrollTop = 0;
 }
 bootstrap();
-setTimeout(() => { if (voice && !/pt[-_]PT/i.test(voice.lang)) toast(t('noVoice')(voice.lang)); }, 1500);
+setTimeout(() => { if (!inClass() && voice && !/pt[-_]PT/i.test(voice.lang)) toast(t('noVoice')(voice.lang)); }, 1500);
 </script>
 </body>
 </html>
