@@ -94,6 +94,10 @@ Zachowanie:
 
 ## Tryb korepetytora (pilotaż)
 
+Zdjęcia w tle: nauczyciel wybiera je przy dodawaniu zdania (wyszukiwarka Wikimedia Commons, wolne licencje,
+autor i licencja widoczne na karcie ucznia). Zdania bez zdjęcia dostają neutralne zdjęcie z puli `img/cls*.jpg`.
+Kolumna `group_items.photo` jest w `supabase/klasa.sql` (`add column if not exists`, więc skrypt można uruchomić ponownie).
+
 Nauczyciel wpisuje zdania z lekcji w panelu `nauczyciel.html`, a uczniowie dostają je w feedzie jako karty
 z powtórkami (te same przegródki co słówka). Uczeń dołącza linkiem `index.html?join=KOD` i sam zakłada konto.
 Podgląd bez konta: `index.html?demo=klasa`.

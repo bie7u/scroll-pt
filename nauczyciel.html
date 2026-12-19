@@ -48,6 +48,12 @@
   .trouble { font-size: 14px; color: var(--warn); }
   details summary { cursor: pointer; color: var(--muted); margin-top: 10px; }
   .hidden { display: none !important; }
+  .pics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .pics button { padding: 0; aspect-ratio: 3/4; border-radius: 8px; overflow: hidden; background: #0e1628 center / cover no-repeat; border: 2px solid transparent; color: var(--muted); font-weight: 500; font-size: 13px; }
+  .pics button.on { border-color: var(--accent); }
+  .pics .none { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; }
+  .thumb { width: 54px; height: 72px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; background: #0e1628; }
+  .credit { font-size: 12px; color: var(--muted); }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2b45; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; max-width: 90vw; z-index: 9; }
 </style>
 </head>
@@ -152,6 +158,64 @@ async function record(item) {
   return true;
 }
 
+/* ===== Zdjęcia w tle: wyszukiwarka Wikimedia Commons (wolne licencje, autor i licencja idą do appki) ===== */
+const PHOTO_CACHE = new Map();
+const STOP = new Set('i me my you your he she it we they them a an the to of in on at for with and or but is are was were be been am do does did have has had not this that these those there here what how so very just can could would should will shall may might must off out up about from into over than then too all some any its it\'s i\'m i\'ve don\'t'.split(' '));
+function photoQuery(text, keyword) {
+  if (keyword) return keyword;
+  const w = (text || '').toLowerCase().replace(/[’']/g, "'").match(/[a-z']+/g) || [];
+  return w.filter(x => !STOP.has(x) && x.length > 2).slice(0, 3).join(' ');
+}
+async function searchPhotos(q) {
+  q = (q || '').trim(); if (!q) return [];
+  if (PHOTO_CACHE.has(q)) return PHOTO_CACHE.get(q);
+  const u = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', origin: '*',
+    generator: 'search', gsrnamespace: 6, gsrlimit: 20, gsrsearch: q + ' filetype:bitmap', prop: 'imageinfo',
+    iiprop: 'url|extmetadata|size|mime', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName' });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const d = await (await fetch(u)).json();
+      if (d.error) throw new Error(d.error.code);
+      const strip = h => { const el = document.createElement('div'); el.innerHTML = h || ''; return el.textContent.trim(); };
+      const res = Object.values((d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => {
+        const ii = p.imageinfo && p.imageinfo[0]; if (!ii) return null;
+        const m = ii.extmetadata || {}, by = strip(m.Artist && m.Artist.value).slice(0, 60);
+        if (ii.mime !== 'image/jpeg' || ii.width < 800 || /Internet Archive/i.test(by) || !/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl || '')) return null;
+        return { src: ii.thumburl, by: by || 'Wikimedia Commons', lic: ((m.LicenseShortName && m.LicenseShortName.value) || '').slice(0, 30), url: ii.descriptionurl };
+      }).filter(Boolean).slice(0, 7);
+      PHOTO_CACHE.set(q, res); return res;
+    } catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+  }
+  throw new Error('Wyszukiwarka zdjęć jest chwilowo zajęta. Spróbuj za chwilę.');
+}
+/* Siatka do wyboru: pierwszy kafelek „bez zdjęcia” (appka weźmie neutralne zdjęcie z puli) */
+function pickerHtml(q) {
+  return `<div class="row"><input class="pq" maxlength="80" placeholder="czego szukać, po angielsku, np. clock" value="${esc(q || '')}"><button type="button" class="ghost small pqgo">Szukaj</button></div>
+    <div class="pics"></div><div class="credit pcred"></div>`;
+}
+function bindPicker(box, current, onPick) {
+  const grid = box.querySelector('.pics'), inp = box.querySelector('.pq'), cred = box.querySelector('.pcred');
+  let list = [], sel = current || null, lastQ = null;
+  const draw = () => {
+    grid.innerHTML = `<button type="button" class="none ${sel ? '' : 'on'}" data-i="-1" title="Appka dobierze neutralne zdjęcie">bez<br>zdjęcia</button>` +
+      list.map((p, i) => `<button type="button" data-i="${i}" class="${sel && sel.src === p.src ? 'on' : ''}" style="background-image:url('${esc(p.src)}')" title="${esc(p.by)}"></button>`).join('');
+    cred.textContent = sel ? `📷 ${sel.by} · ${sel.lic}` : '';
+    grid.querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = i < 0 ? null : list[i]; draw(); onPick(sel); });
+  };
+  const go = async () => {
+    if (inp.value.trim() === lastQ) return;            // to samo hasło: nie przerysowujemy siatki (kliknięcie w zdjęcie by przepadło)
+    lastQ = inp.value.trim();
+    grid.innerHTML = '<span class="muted">Szukam…</span>';
+    try { list = await searchPhotos(inp.value); if (!list.length) cred.textContent = 'Nic nie znalazłem. Wpisz coś prostszego, np. „phone”, „rain”, „friends”.'; }
+    catch (e) { list = []; lastQ = null; cred.textContent = e.message; }
+    draw(); if (!list.length && inp.value) cred.textContent = cred.textContent || 'Nic nie znalazłem.';
+  };
+  box.querySelector('.pqgo').onclick = go;
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  draw();
+  return { search: q => { inp.value = q; return go(); }, touched: () => inp.dataset.touched === '1', reset: () => { sel = null; list = []; lastQ = null; inp.value = ''; inp.dataset.touched = ''; draw(); } };
+}
+
 /* ===== Widok ===== */
 function render() {
   const g = group();
@@ -189,9 +253,11 @@ function groupView(g) {
       <div class="row"><div><label>Słowo kluczowe (opcjonalnie)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
         <div><label>Dla kogo</label><select name="student">${forOpts}</select></div></div>
       <p class="muted">Słowo kluczowe appka podświetli i zrobi z niego zadanie z luką.</p>
+      <label>Zdjęcie w tle (opcjonalnie)</label><div id="pick">${pickerHtml('')}</div>
+      <p class="muted">Zdjęcia z Wikimedia Commons, na wolnych licencjach. Wyszukiwarka zna angielskie słowa: przy idiomach wpisz coś konkretnego, np. „clock” zamiast „ran out of time”.</p>
       <div class="err"></div><button>Dodaj</button>
       <details><summary>Wklej kilka zdań naraz</summary>
-        <p class="muted">Jedno zdanie w linii: <b>zdanie | tłumaczenie | słowo kluczowe</b> (słowo kluczowe można pominąć).</p>
+        <p class="muted">Jedno zdanie w linii: <b>zdanie | tłumaczenie | słowo kluczowe</b> (słowo kluczowe można pominąć). Zdjęcie dobiorę sam, zmienisz je na liście poniżej.</p>
         <textarea name="bulk" style="min-height:120px" placeholder="She ran out of time. | Zabrakło jej czasu. | ran out of"></textarea>
         <div class="err" id="berr"></div><button type="button" id="bulkgo" class="ghost">Dodaj wszystkie</button>
       </details>
@@ -203,11 +269,12 @@ function groupView(g) {
 }
 function itemView(it) {
   const who = it.student_id ? (G.members.find(m => m.user_id === it.student_id) || {}).nick || 'uczeń' : null;
-  return `<div class="item" data-id="${it.id}"><div class="txt">
+  return `<div class="item" data-id="${it.id}">${it.photo ? `<img class="thumb" src="${esc(it.photo.src)}" alt="" loading="lazy">` : '<div class="thumb"></div>'}<div class="txt">
       <div class="en">${highlight(it.text, it.keyword)}</div><div class="pl">${esc(it.translation)}</div>
-      <div>${who ? `<span class="badge">tylko: ${esc(who)}</span>` : ''}${it.audio_url ? '<span class="badge voice">🔊 lektor</span>' : '<span class="badge">🗣 głos telefonu</span>'}</div></div>
+      <div>${who ? `<span class="badge">tylko: ${esc(who)}</span>` : ''}${it.audio_url ? '<span class="badge voice">🔊 lektor</span>' : '<span class="badge">🗣 głos telefonu</span>'}</div>
+      <div class="ipick hidden"></div></div>
     <div class="acts">${it.audio_url ? '<button class="small ghost" data-a="play">▶</button>' : '<button class="small ghost" data-a="rec">🎙 Nagraj</button>'}
-      <button class="small ghost" data-a="del">🗑</button></div></div>`;
+      <button class="small ghost" data-a="pic" title="Zmień zdjęcie">🖼</button><button class="small ghost" data-a="del">🗑</button></div></div>`;
 }
 function studentView(m) {
   const p = G.progress[m.user_id], st = (p && p.state) || {}, srs = st.srs || {}, learned = new Set(st.learned || []);
@@ -225,9 +292,14 @@ function bindGroup(g) {
   const sh = document.getElementById('share');
   if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Dołącz do mojej grupy w Scroll:', url: inviteLink(g) }).catch(() => {});
   const f = document.getElementById('add');
-  const addOne = async (text, translation, keyword, student) => {
+  let picked = null;
+  const pk = bindPicker(document.getElementById('pick'), null, p => { picked = p; });
+  const autoSearch = () => { if (!pk.touched() && !picked) { const q = photoQuery(f.text.value, f.keyword.value.trim()); if (q) pk.search(q); } };
+  f.text.addEventListener('change', autoSearch); f.keyword.addEventListener('change', autoSearch);
+  document.querySelector('#pick .pq').addEventListener('input', e => { e.target.dataset.touched = '1'; });
+  const addOne = async (text, translation, keyword, student, photo) => {
     if (keyword && !text.toLowerCase().includes(keyword.toLowerCase())) throw new Error(`Słowa kluczowego „${keyword}” nie ma w zdaniu.`);
-    const { data, error } = await sb.from('group_items').insert({ group_id: g.id, text, translation, keyword: keyword || null, student_id: student || null }).select().single();
+    const { data, error } = await sb.from('group_items').insert({ group_id: g.id, text, translation, keyword: keyword || null, student_id: student || null, photo: photo || null }).select().single();
     if (error) throw error;
     G.items.unshift(data);
     return data;
@@ -236,7 +308,7 @@ function bindGroup(g) {
     e.preventDefault();
     const err = f.querySelector('.err'), btn = f.querySelector('button:not([type])'); err.textContent = ''; btn.disabled = true;
     try {
-      const it = await addOne(f.text.value.trim(), f.translation.value.trim(), f.keyword.value.trim(), f.student.value);
+      const it = await addOne(f.text.value.trim(), f.translation.value.trim(), f.keyword.value.trim(), f.student.value, picked);
       const voiced = await record(it);
       toast(voiced ? 'Dodano z lektorem 🔊' : 'Dodano.');
       render(); document.querySelector('#add textarea[name=text]').focus();
@@ -251,7 +323,9 @@ function bindGroup(g) {
     let n = 0;
     for (const l of lines) {
       const [text, translation, keyword] = l.split('|').map(x => (x || '').trim());
-      try { const it = await addOne(text, translation, keyword, f.student.value); await record(it); n++; }
+      let photo = null;
+      try { photo = (await searchPhotos(photoQuery(text, keyword)))[0] || null; } catch (e) {}   // bez zdjęcia też dodajemy
+      try { const it = await addOne(text, translation, keyword, f.student.value, photo); await record(it); n++; }
       catch (ex) { berr.textContent = `„${text}”: ${ex.message}`; break; }
     }
     toast(`Dodano ${n} z ${lines.length}.`); if (n) render();
@@ -260,6 +334,19 @@ function bindGroup(g) {
     const it = G.items.find(x => x.id === row.dataset.id);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
       if (b.dataset.a === 'play') new Audio(it.audio_url).play();
+      if (b.dataset.a === 'pic') {
+        const box = row.querySelector('.ipick');
+        if (!box.classList.toggle('hidden') && !box.innerHTML) {
+          box.innerHTML = pickerHtml(photoQuery(it.text, it.keyword));
+          const ip = bindPicker(box, it.photo, async p => {
+            const { error } = await sb.from('group_items').update({ photo: p }).eq('id', it.id);
+            if (error) { toast(error.message); return; }
+            it.photo = p; toast(p ? 'Zmieniono zdjęcie 🖼' : 'Bez zdjęcia: appka dobierze neutralne.');
+            const th = row.querySelector('.thumb'); th.outerHTML = p ? `<img class="thumb" src="${esc(p.src)}" alt="">` : '<div class="thumb"></div>';
+          });
+          ip.search(box.querySelector('.pq').value);
+        }
+      }
       if (b.dataset.a === 'rec') { b.disabled = true; G.ttsOff = false; if (await record(it)) { toast('Nagrano 🔊'); render(); } else b.disabled = false; }
       if (b.dataset.a === 'del') {
         if (!confirm('Usunąć to zdanie? Zniknie też z powtórek uczniów.')) return;

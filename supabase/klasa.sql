@@ -36,8 +36,13 @@ create table if not exists public.group_items (
   keyword     text check (char_length(keyword) <= 80),
   translation text not null check (char_length(translation) between 1 and 300),
   audio_url   text,                                  -- nagranie lektora (Edge Function "tts"); puste = głos telefonu
+  photo       jsonb check (photo is null or (jsonb_typeof(photo) = 'object' and length(photo::text) < 2000)),
+                                                     -- zdjęcie w tle: {src, by, lic, url} z Wikimedia Commons; puste = zdjęcie z puli
   created_at  timestamptz not null default now()
 );
+-- dla bazy, w której tabela powstała przed dodaniem zdjęć
+alter table public.group_items add column if not exists photo jsonb
+  check (photo is null or (jsonb_typeof(photo) = 'object' and length(photo::text) < 2000));
 create index if not exists group_items_group on public.group_items (group_id, created_at);
 
 -- Funkcje pomocnicze. security definer: sprawdzają przynależność bez zapętlania reguł RLS.

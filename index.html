@@ -1329,6 +1329,19 @@ const PHOTOS = {
   "gen8": { src: "img/gen8.jpg", by: "Alvesgaspar", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Nazar%C3%A9_February_2013-5.jpg" },
   "gen9": { src: "img/gen9.jpg", by: "Jorge Franganillo", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Cascais_Praia_da_Rainha_(53890743661).jpg" },
   "gen10": { src: "img/gen10.jpg", by: "Filipe Rocha,user:sacavem", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Miradouro_Nossa_Senhora_do_Monte_II.jpg" },
+  /* Tryb klasy (angielski): neutralne codzienne sceny, bez Portugalii */
+  "cls0": { src: "img/cls0.jpg", by: "Shixart1985", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Writing_in_a_notebook_with_a_feather_pen_while_enjoying_coffee_at_a_desk_surrounded_by_flowers.jpg" },
+  "cls1": { src: "img/cls1.jpg", by: "Lauren Mancke", lic: "CC0", url: "https://commons.wikimedia.org/wiki/File:Laptop_and_coffee_on_a_desk.jpg" },
+  "cls2": { src: "img/cls2.jpg", by: "Shixart1985", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Young_woman_taking_notes_and_studying_at_desk_with_snacks_nearby_in_a_bright_workspace_setting.jpg" },
+  "cls3": { src: "img/cls3.jpg", by: "Shixart1985", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Woman_enjoying_coffee_while_working_on_laptop_in_cozy_indoor_space_during_daytime.jpg" },
+  "cls4": { src: "img/cls4.jpg", by: "Acabashi", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Easton_Lodge_Gardens,_Little_Easton,_Essex,_England_outdoor_caf%C3%A9_17.jpg" },
+  "cls5": { src: "img/cls5.jpg", by: "Acabashi", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Easton_Lodge_Gardens,_Little_Easton,_Essex,_England_outdoor_caf%C3%A9_18.jpg" },
+  "cls6": { src: "img/cls6.jpg", by: "Ehimetalor Unuabona", lic: "CC0", url: "https://commons.wikimedia.org/wiki/File:Concerned_Phone_Call_(Unsplash).jpg" },
+  "cls7": { src: "img/cls7.jpg", by: "Garonzi Stefania", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Wall_clock_in_morning_time.jpg" },
+  "cls8": { src: "img/cls8.jpg", by: "formulanone", lic: "CC BY-SA 2.0", url: "https://commons.wikimedia.org/wiki/File:Rainy_Window_ATL_(27419799240).jpg" },
+  "cls9": { src: "img/cls9.jpg", by: "Shixart1985", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Reading_books_in_a_library_with_child.jpg" },
+  "cls10": { src: "img/cls10.jpg", by: "SylviaStanley", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:London_Street_2-36,_Edinburgh.JPG" },
+  "cls11": { src: "img/cls11.jpg", by: "Basile Morin", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Parked_bicycle_with_graffitied_building_facade_and_doors_in_Amsterdam.jpg" },
   "gen11": { src: "img/gen11.jpg", by: "Norbert Nagel", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Roman_Temple_Evora_Portugal_01.jpg" },
   "gen12": { src: "img/gen12.jpg", by: "Alvesgaspar", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Coimbra_December_2011-19a.jpg" },
   "food:0": { src: "img/food_0.jpg", by: "Like_the_Grand_Canyon", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Super_Bock_Limao_bottle.jpg" },
@@ -1864,10 +1877,16 @@ const CLS_TXT = {
         newItems: n => `New sentences from your teacher: ${n} 🎓`, course: 'What you’re learning', coursePt: '🇵🇹 Portuguese' },
 };
 const ct = k => CLS_TXT[S.lang][k];
+/* Zdjęcie wybrane przez nauczyciela: przyjmujemy tylko miniatury z Wikimedia Commons (adres trafia do CSS i linku) */
+function classPhoto(p) {
+  if (!p || typeof p !== 'object' || typeof p.src !== 'string' || !/^https:\/\/upload\.wikimedia\.org\/[^"'()\\\s]+$/.test(p.src)) return null;
+  const url = typeof p.url === 'string' && /^https:\/\/commons\.wikimedia\.org\//.test(p.url) ? p.url : 'https://commons.wikimedia.org/';
+  return { src: p.src, by: String(p.by || 'Wikimedia Commons').slice(0, 60), lic: String(p.lic || '').slice(0, 30), url };
+}
 function classItemFrom(row, accent) {
   const id = 't:' + row.id;
   const it = BY_ID[id] || { id, unit: CLASS_UNIT, cls: true, say: '' };
-  Object.assign(it, { pt: row.text, pl: row.translation, en: row.translation, ex: [row.text, row.translation, row.translation, row.keyword || undefined], audio: row.audio_url || null, accent, at: row.created_at });
+  Object.assign(it, { pt: row.text, pl: row.translation, en: row.translation, ex: [row.text, row.translation, row.translation, row.keyword || undefined], audio: row.audio_url || null, photo: classPhoto(row.photo), accent, at: row.created_at });
   CLASS_AUDIO.set(row.text.replace(/…/g, '').trim(), { url: it.audio, lang: accent });
   return it;
 }
@@ -1875,7 +1894,7 @@ function classItemFrom(row, accent) {
 async function loadClassItems() {
   if (!sb || !CLASS.groups.length) return 0;
   const ids = CLASS.groups.map(g => g.id), accent = Object.fromEntries(CLASS.groups.map(g => [g.id, g.accent]));
-  const { data, error } = await sb.from('group_items').select('id, group_id, text, keyword, translation, audio_url, created_at').in('group_id', ids).order('created_at');
+  const { data, error } = await sb.from('group_items').select('id, group_id, text, keyword, translation, audio_url, photo, created_at').in('group_id', ids).order('created_at');
   if (error) throw error;
   const before = new Set(classItems().map(it => it.id));
   const list = (data || []).map(r => classItemFrom(r, accent[r.group_id]));
@@ -1933,13 +1952,14 @@ function startClassDemo() {
   CLASS.groups = [{ id: 'demo', name: 'Demo: angielski', accent: 'en-GB' }];
   CLASS_UNIT.title = CLASS_UNIT.titleEn = CLASS.groups[0].name;
   const rows = [
-    ['I’ve been meaning to call you.', 'meaning to', 'Od dawna chciałem do ciebie zadzwonić.'],
-    ['Could you give me a hand with this?', 'give me a hand', 'Możesz mi z tym pomóc?'],
-    ['It’s not worth the hassle.', 'worth', 'Nie warto się tym przejmować.'],
-    ['I’m looking forward to the weekend.', 'looking forward to', 'Nie mogę się doczekać weekendu.'],
-    ['She ran out of time.', 'ran out of', 'Zabrakło jej czasu.'],
+    ['I’ve been meaning to call you.', 'meaning to', 'Od dawna chciałem do ciebie zadzwonić.', 'cls6'],
+    ['Could you give me a hand with this?', 'give me a hand', 'Możesz mi z tym pomóc?', 'cls2'],
+    ['It’s not worth the hassle.', 'worth', 'Nie warto się tym przejmować.', 'cls8'],
+    ['I’m looking forward to the weekend.', 'looking forward to', 'Nie mogę się doczekać weekendu.', 'cls4'],
+    ['She ran out of time.', 'ran out of', 'Zabrakło jej czasu.', 'cls7'],
   ];
   const list = rows.map((r, i) => classItemFrom({ id: 'demo' + i, text: r[0], keyword: r[1], translation: r[2], audio_url: null, created_at: '' }, 'en-GB'));
+  list.forEach((it, i) => { it.photo = PHOTOS[rows[i][3]]; });
   list.forEach(it => { BY_ID[it.id] = it; ALL.push(it); });
   CLASS_UNIT.items = CLASS.items = list;
   hideAuth(); startFeed();
@@ -2825,13 +2845,13 @@ function creditHtml(cr, extra) {
 }
 /* Ogólne zdjęcia z Portugalii dla postów bez własnego (quizy, ciekawostki, skrzynki…): stałe dla danego posta */
 function genericPhoto(c) {
-  const pool = Object.keys(PHOTOS).filter(k => k.startsWith('gen'));
+  const pool = Object.keys(PHOTOS).filter(k => k.startsWith(inClass() ? 'cls' : 'gen'));
   if (!pool.length) return null;
   if (c.genPhoto === undefined) c.genPhoto = Math.floor(Math.random() * pool.length);
   return pool[c.genPhoto % pool.length];
 }
 function applyPhoto(el, key, heavy) {
-  const ph = PHOTOS[key]; if (!ph) return false;
+  const ph = key && typeof key === 'object' ? key : PHOTOS[key]; if (!ph) return false;
   el.classList.add('photo');
   const g = heavy ? 'rgba(0,0,0,.55), rgba(0,0,0,.45) 40%, rgba(0,0,0,.8)'
                   : 'rgba(0,0,0,.4), rgba(0,0,0,.08) 25%, rgba(0,0,0,.45) 50%, rgba(0,0,0,.88)';
@@ -2987,7 +3007,8 @@ function renderInner(c) {
   // zdjęcia: intro działu, słówko, quiz "jak to powiesz" (zdjęcie nie zdradza tam odpowiedzi)
   const own = c.type === 'intro' ? 'U:' + unit.id
             : (c.type === 'learn' || c.type === 'sentence' || c.type === 'conj' || (c.type === 'quiz' && c.kind === 'pl2pt' && !c.gen)) ? c.item.id : null;
-  if (!inClass()) applyPhoto(el, own && PHOTOS[own] ? own : genericPhoto(c), c.type !== 'learn' && c.type !== 'intro');
+  const ownPh = own && (inClass() ? BY_ID[own] && BY_ID[own].photo : PHOTOS[own] && own);
+  applyPhoto(el, ownPh || genericPhoto(c), c.type !== 'learn' && c.type !== 'intro');
 
   if (cardNo === 1 && feed.children.length === 0) {
     const h = document.createElement('div'); h.className = 'swipe-hint'; h.textContent = t('swipe');
