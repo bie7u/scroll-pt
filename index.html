@@ -312,6 +312,17 @@
   .acct { margin: 6px 0 14px; font-size: 14px; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
   .acct b { color: var(--fg); }
   .acct button { border: 1px solid rgba(255,255,255,.25); background: none; color: var(--fg); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  #guide { position: fixed; inset: 0; z-index: 49; display: none; padding: 16px; overflow-y: auto; background: rgba(5,6,10,.86); text-align: center; }
+  #guide.show { display: grid; place-items: center; }
+  @media (max-width: 430px) { #top:has(#installTop:not([hidden])) { justify-content: flex-end; } #top:has(#installTop:not([hidden])) #unitLabel { display: none; } }   /* wąski ekran: skrawek nazwy działu nic nie mówi, a jest też na karcie */
+  .gbox { position: relative; width: 100%; max-width: 380px; background: #171a24; color: #fff; border: 1px solid rgba(255,255,255,.14); border-radius: 20px; padding: 20px 18px; }
+  .gbox h2 { margin: 4px 0; font-size: 22px; } .gbox p { margin: 0; color: #b9c0d0; font-size: 14px; line-height: 1.45; } .gbox .big-emoji { font-size: 40px; margin: 0; }
+  .gbox button { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: none; color: #fff; padding: 10px 12px; min-height: 44px; }
+  .gbox .gx { position: absolute; top: 8px; right: 8px; border: 0; width: 44px; }
+  .gbox .gnow { width: 100%; margin-top: 14px; background: #ffd23f; color: #1b1500; border: 0; font-weight: 700; } .gbox .gor { margin-top: 8px; }
+  .gtabs { display: flex; gap: 6px; margin-top: 14px; } .gtabs button { flex: 1; padding: 8px 4px; font-size: 14px; } .gtabs button.on { background: #fff; color: #111; font-weight: 700; }
+  .gbox .steps { margin: 14px 0 6px; } .gbox .gnote { text-align: left; margin-top: 10px; } .gbox .gcopy { width: 100%; margin-top: 10px; }
+  .shareic { width: 20px; height: 20px; vertical-align: -4px; color: #5aa9ff; }
   .steps { text-align: left; line-height: 1.5; padding-left: 22px; margin: 16px 0; color: var(--fg); }
   .steps li { margin-bottom: 10px; }
   .voicebtn { display: block; width: 100%; margin: 0 0 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 11px 14px;
@@ -404,6 +415,7 @@
     <svg class="ring" viewBox="0 0 24 24"><circle class="bg" cx="12" cy="12" r="9"/><circle class="fg" id="goalRing" cx="12" cy="12" r="9" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg>
     <span id="xpN">0</span>
   </span>
+  <button class="pill" id="installTop" title="Zainstaluj / Install" aria-label="Zainstaluj / Install" hidden>📲</button>
   <button class="pill" id="dayBtn" title="Powtórki / Reviews">📚</button>
   <button class="pill" id="langBtn" title="Język / Language">🇵🇱</button>
   <button class="pill" id="soundBtn" title="Dźwięk / Sound">🔊</button>
@@ -412,6 +424,7 @@
 <canvas id="fx"></canvas>
 <div id="combo"></div>
 <div id="overlay"></div>
+<div id="guide"></div>
 <div id="toast"></div>
 <div id="auth"></div>
 <div id="sheet"><div class="sheet-bg"></div><div class="sheet-panel">
@@ -1458,8 +1471,12 @@ const T = {
     installTag: 'Aplikacja', installTitle: 'Scroll PT na ekranie telefonu', installBtn: '📲 Zainstaluj', installHow: '📲 Jak dodać?',
     installWhy: ['Otwiera się jednym dotknięciem, na pełnym ekranie, bez paska przeglądarki.', 'Działa też bez internetu: w metrze, w samolocie.'],
     installPanel: 'Zainstaluj aplikację', installed: 'Zainstalowane! Szukaj ikony Scroll PT na ekranie 📲',
-    iosSteps: ['Otwórz tę stronę w <b>Safari</b>.', 'Dotknij <b>Udostępnij</b> (kwadrat ze strzałką ⬆️) na dole ekranu.', 'Wybierz <b>Do ekranu początkowego</b> i potwierdź <b>Dodaj</b>.'],
-    androidSteps: ['Otwórz menu przeglądarki <b>⋮</b> (prawy górny róg).', 'Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'Potwierdź. Ikona pojawi się na ekranie.'],
+    iosSteps: ['Otwórz tę stronę w <b>Safari</b>.', 'Dotknij <b>Udostępnij</b> {share}. Nie widać go? Najpierw dotknij <b>⋯</b>.', 'Przewiń listę w dół i wybierz <b>Do ekranu początkowego</b>.', 'Dotknij <b>Dodaj</b>. Ikona pojawi się na ekranie.'],
+    pcSteps: ['Otwórz tę stronę w <b>Chrome</b> albo <b>Edge</b>.', 'Kliknij ikonę instalacji <b>⊕</b> po prawej stronie paska adresu.', 'Potwierdź <b>Zainstaluj</b>.'],
+    guideTitle: 'Jak zainstalować aplikację', guideSub: 'Zajmie pół minuty. Bez sklepu z aplikacjami i za darmo.', guideNow: '📲 Zainstaluj teraz', guideOr: 'albo ręcznie:', guidePc: 'Komputer',
+    guideInApp: 'Link otworzył się w Messengerze, WhatsAppie albo Instagramie? Stamtąd się nie zainstaluje. Skopiuj link i wklej go w przeglądarce.',
+    guideCopy: '🔗 Skopiuj link', guideCopied: 'Link skopiowany 🔗', guideCopyErr: 'Nie udało się skopiować. Adres: ', guideClose: 'Zamknij',
+    androidSteps: ['Otwórz tę stronę w <b>Chrome</b>.', 'Dotknij menu <b>⋮</b> (prawy górny róg).', 'Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', 'Potwierdź. Ikona pojawi się na ekranie.'],
     installLogin: 'Po instalacji zaloguj się w aplikacji, żeby zabrać ze sobą postęp.', capInstall: 'Szybciej, wygodniej i bez internetu 📲',
     you: 'Ty', comments: 'Komentarze', addComment: 'Dodaj komentarz…', post: 'Wyślij', noComments: 'Jeszcze nikt nie skomentował. Bądź pierwszy!',
     askTag: 'Powtórka w komentarzu', askTranslate: 'Jak powiesz po portugalsku?', askCloze: 'Uzupełnij lukę:',
@@ -1545,8 +1562,12 @@ const T = {
     installTag: 'App', installTitle: 'Scroll PT on your home screen', installBtn: '📲 Install', installHow: '📲 How to add it?',
     installWhy: ['Opens with one tap, full screen, without the browser bar.', 'Works offline too: on the metro, on a plane.'],
     installPanel: 'Install the app', installed: 'Installed! Look for the Scroll PT icon on your screen 📲',
-    iosSteps: ['Open this page in <b>Safari</b>.', 'Tap <b>Share</b> (the square with an arrow ⬆️) at the bottom.', 'Choose <b>Add to Home Screen</b> and tap <b>Add</b>.'],
-    androidSteps: ['Open the browser menu <b>⋮</b> (top right).', 'Choose <b>Install app</b> or <b>Add to Home screen</b>.', 'Confirm. The icon will appear on your screen.'],
+    iosSteps: ['Open this page in <b>Safari</b>.', 'Tap <b>Share</b> {share}. Can’t see it? Tap <b>⋯</b> first.', 'Scroll down the list and choose <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. The icon will appear on your screen.'],
+    pcSteps: ['Open this page in <b>Chrome</b> or <b>Edge</b>.', 'Click the install icon <b>⊕</b> on the right of the address bar.', 'Confirm with <b>Install</b>.'],
+    guideTitle: 'How to install the app', guideSub: 'It takes half a minute. No app store, and it’s free.', guideNow: '📲 Install now', guideOr: 'or do it yourself:', guidePc: 'Computer',
+    guideInApp: 'Did the link open inside Messenger, WhatsApp or Instagram? It can’t be installed from there. Copy the link and paste it into your browser.',
+    guideCopy: '🔗 Copy link', guideCopied: 'Link copied 🔗', guideCopyErr: 'Couldn’t copy. Address: ', guideClose: 'Close',
+    androidSteps: ['Open this page in <b>Chrome</b>.', 'Tap the menu <b>⋮</b> (top right).', 'Choose <b>Install app</b> or <b>Add to Home screen</b>.', 'Confirm. The icon will appear on your screen.'],
     installLogin: 'After installing, log in inside the app to keep your progress.', capInstall: 'Faster, handier and offline 📲',
     you: 'You', comments: 'Comments', addComment: 'Add a comment…', post: 'Post', noComments: 'No comments yet. Be the first!',
     askTag: 'Review in the comments', askTranslate: 'How do you say it in Portuguese?', askCloze: 'Fill in the gap:',
@@ -1824,12 +1845,13 @@ function showAuth(mode) {
       ${pendingJoin() ? `<label class="authlang">${ct('nativeQ')}<select name="native"><option value="">${ct('nativeGroup')}</option>${NATIVE.map(l => `<option value="${l}" ${l === joinLang ? 'selected' : ''}>${esc(nativeName(l))}</option>`).join('')}</select></label>` : ''}
       <div class="autherr"></div>
       <button type="submit" class="authgo">${mode === 'signup' ? t('signupBtn') : t('loginBtn')}</button>
-      ${pendingJoin() ? '' : `<button type="button" class="authguest">${t('guest')}</button>`}
+      ${pendingJoin() ? '' : `<button type="button" class="authguest">${t('guest')}</button>${isStandalone() ? '' : `<button type="button" class="authguest authinstall">📲 ${t('guideTitle')}</button>`}`}
     </form>`;
   a.classList.add('show');
   const f = a.querySelector('form'), err = a.querySelector('.autherr'), go = a.querySelector('.authgo');
   a.querySelectorAll('.authtabs button').forEach(b => b.onclick = () => showAuth(b.dataset.m));
   if (f.native) f.native.onchange = () => { joinLang = f.native.value; };
+  if (a.querySelector('.authinstall')) a.querySelector('.authinstall').onclick = () => openInstallGuide();   // przy dołączaniu do grupy bez przycisku: na iPhonie kod z linku nie przeszedłby do zainstalowanej appki
   if (a.querySelector('.authguest')) a.querySelector('.authguest').onclick = continueAsGuest;
   f.onsubmit = async e => {
     e.preventDefault(); err.textContent = '';
@@ -2010,9 +2032,37 @@ function setCourse(course) {
 /* ===== Aplikacja na ekranie telefonu (PWA) ===== */
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });   // Android / Chrome: własny przycisk
-addEventListener('appinstalled', () => { S.installed = true; save(); toast(t('installed')); });
+addEventListener('appinstalled', () => { S.installed = true; save(); document.getElementById('installTop').hidden = true; toast(t('installed')); });
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SHARE_ICON = '<svg class="shareic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5 12 2.5l4 4M8 10H5v11h14V10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* Poradnik instalacji: przycisk 📲 na górze, ekran logowania, panel dnia. Zakładka dobiera się do urządzenia */
+function openInstallGuide(tab) {
+  tab = tab || (isIOS() ? 'ios' : /android/i.test(navigator.userAgent) ? 'android' : 'pc');
+  const g = document.getElementById('guide'), steps = { ios: 'iosSteps', android: 'androidSteps', pc: 'pcSteps' };
+  g.innerHTML = `<div class="gbox" role="dialog" aria-modal="true" aria-labelledby="gtitle">
+      <button class="gx" aria-label="${t('guideClose')}">✕</button>
+      <div class="big-emoji">📲</div><h2 id="gtitle">${t('guideTitle')}</h2><p>${t('guideSub')}</p>
+      ${installEvt ? `<button class="gnow">${t('guideNow')}</button><p class="gor">${t('guideOr')}</p>` : ''}
+      <div class="gtabs">${[['ios', 'iPhone'], ['android', 'Android'], ['pc', t('guidePc')]].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>
+      <ol class="steps">${t(steps[tab]).map(x => `<li>${x.replace('{share}', SHARE_ICON)}</li>`).join('')}</ol>
+      <p class="gnote">🔑 ${t('installLogin')}</p>
+      ${tab === 'pc' ? '' : `<p class="gnote">💬 ${t('guideInApp')}</p><button class="gcopy">${t('guideCopy')}</button>`}</div>`;
+  g.classList.add('show');
+  g.onclick = async e => {
+    const b = e.target.closest('button');
+    if (e.target === g || (b && b.className === 'gx')) { g.classList.remove('show'); return; }
+    if (!b) return;
+    if (b.dataset.tab) openInstallGuide(b.dataset.tab);
+    if (b.className === 'gnow') { g.classList.remove('show'); doInstall(); }
+    if (b.className === 'gcopy') {
+      const link = location.origin + location.pathname;
+      try { await navigator.clipboard.writeText(link); toast(t('guideCopied')); } catch (err) { toast(t('guideCopyErr') + link); }
+    }
+  };
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('guide').classList.remove('show'); });
+const paintInstall = () => { document.getElementById('installTop').hidden = isStandalone(); };
 async function doInstall() {
   if (installEvt) {
     installEvt.prompt();
@@ -2020,11 +2070,7 @@ async function doInstall() {
     installEvt = null; if (r.outcome === 'accepted') toast(t('installed'));
     return;
   }
-  const o = document.getElementById('overlay');
-  o.innerHTML = `<div class="daypanel"><div class="big-emoji">📲</div><h2>${t('installTitle')}</h2>
-    <ol class="steps">${(isIOS() ? t('iosSteps') : t('androidSteps')).map(x => `<li>${x}</li>`).join('')}</ol>
-    <p class="lim">${t('installLogin')}</p><p style="margin-top:18px;font-size:13px">${t('tapContinue')}</p></div>`;
-  o.classList.add('show'); clearTimeout(celebrate._t); o.onclick = () => o.classList.remove('show');
+  openInstallGuide();
 }
 
 /* Start aplikacji: najpierw sprawdzamy, czy ktoś jest zalogowany */
@@ -3732,6 +3778,8 @@ function doReset() {
   startFeed(); toast(t('restart'));
 }
 document.getElementById('dayBtn').onclick = openDayPanel;
+document.getElementById('installTop').onclick = () => openInstallGuide();
+paintInstall();
 /* Panel komentarzy */
 document.querySelector('#sheet .sheet-bg').onclick = closeSheet;
 document.querySelector('#sheet .sheet-x').onclick = closeSheet;

@@ -139,6 +139,8 @@ Przełącznik kursu jest w panelu dnia (📚), gdy konto należy do grupy. Nowe 
 - `sw.js` (service worker): strona najpierw z sieci (zawsze świeża wersja), bez internetu z pamięci; zdjęcia, ikony
   i biblioteka logowania z pamięci z odświeżaniem w tle. Supabase, YouTube i wideo idą zawsze z sieci.
   Przy zmianie listy plików w `SHELL` podbij `VERSION`.
+- Poradnik instalacji (`openInstallGuide`): przycisk 📲 na górnym pasku i na ekranie logowania, zakładki iPhone / Android / komputer.
+  Znika w zainstalowanej appce. Przy dołączaniu z linku nauczyciela go nie ma: najpierw konto, potem instalacja.
 - Android/Chrome: przycisk „Zainstaluj” (zdarzenie `beforeinstallprompt`). iPhone: instrukcja
   „Udostępnij → Do ekranu początkowego” (Apple nie pozwala instalować jednym kliknięciem).
 - Na iPhonie zainstalowana aplikacja ma osobną pamięć od Safari: postęp bez konta nie przechodzi, dlatego
