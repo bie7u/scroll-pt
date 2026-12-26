@@ -304,6 +304,7 @@
   .authbox input { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.07); color: var(--fg); border-radius: 12px;
     padding: 14px; font-size: 16px; outline: none; }
   .authbox input:focus { border-color: #ffd23f; }
+  .authlang { text-align: left; font-size: 13px; opacity: .9; } .authlang select { display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: #1b2030; color: #fff; }
   .autherr { min-height: 20px; color: #ff8a8f; font-size: 14px; }
   .authgo { border: 0; border-radius: 12px; padding: 15px; font-size: 17px; font-weight: 800; background: #ffd23f; color: #111; cursor: pointer; }
   .authgo:disabled { opacity: .6; }
@@ -1465,7 +1466,7 @@ const T = {
     askCta: '💬 Napisz odpowiedź w komentarzu', seeComments: '💬 Zobacz komentarze', askPlaceholder: 'Napisz po portugalsku…',
     askFirst: 'Napisz odpowiedź jako pierwszy 👇 Akcenty nie są obowiązkowe.',
     capAsk: 'Kto pierwszy w komentarzu? 👇 <span class="hash">#powtórka</span>',
-    okReply: ['Perfeito! 👏', 'Muito bem! 🎉', 'Isso mesmo! 💪'],
+    replyBy: '@professor.rui', okReply: ['Perfeito! 👏', 'Muito bem! 🎉', 'Isso mesmo! 💪'],
     accentReply: x => `Quase perfeito! Uwaga na akcenty: ${x} 😉`, typoReply: x => `Quase! Poprawnie: ${x} ✍️`,
     wrongReply: x => `Nie do końca. Poprawnie: ${x}. Wróci jutro 🔁`, usedWord: w => `Boa! Jest „${w}” w zdaniu 👏`,
     genericReply: ['😄👍', 'Boa! 🙌', '👏👏'],
@@ -1552,7 +1553,7 @@ const T = {
     askCta: '💬 Write your answer in the comments', seeComments: '💬 See comments', askPlaceholder: 'Write in Portuguese…',
     askFirst: 'Be the first to answer 👇 Accents are optional.',
     capAsk: 'Who’s first in the comments? 👇 <span class="hash">#review</span>',
-    okReply: ['Perfeito! 👏', 'Muito bem! 🎉', 'Isso mesmo! 💪'],
+    replyBy: '@professor.rui', okReply: ['Perfeito! 👏', 'Muito bem! 🎉', 'Isso mesmo! 💪'],
     accentReply: x => `Almost perfect! Watch the accents: ${x} 😉`, typoReply: x => `Almost! Correct form: ${x} ✍️`,
     wrongReply: x => `Not quite. Correct: ${x}. It’ll come back tomorrow 🔁`, usedWord: w => `Boa! You used “${w}” 👏`,
     genericReply: ['😄👍', 'Boa! 🙌', '👏👏'],
@@ -1794,6 +1795,7 @@ const authErr = e => {
 };
 function showAuth(mode) {
   mode = mode || 'login';
+  if (pendingJoin() && joinLang === null) { joinLang = phoneLang(); S.lang = joinLang === 'pl' ? 'pl' : 'en'; paintLang(); }
   const a = document.getElementById('auth');
   a.innerHTML = `<form class="authbox" novalidate>
       <div class="big-emoji">${pendingJoin() ? '🎓' : '🇵🇹'}</div><h2>Scroll PT</h2><p class="authsub">${pendingJoin() ? ct('joinInfo') : t('authSub')}</p>
@@ -1802,6 +1804,7 @@ function showAuth(mode) {
       ${mode === 'signup' ? `<input name="nick" placeholder="${t('nick')}" maxlength="24" autocomplete="nickname">` : ''}
       <input name="email" type="email" placeholder="E-mail" autocomplete="email" autocapitalize="off" required>
       <input name="password" type="password" placeholder="${t('password')}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" required>
+      ${pendingJoin() ? `<label class="authlang">${ct('nativeQ')}<select name="native"><option value="">${ct('nativeGroup')}</option>${NATIVE.map(l => `<option value="${l}" ${l === joinLang ? 'selected' : ''}>${esc(nativeName(l))}</option>`).join('')}</select></label>` : ''}
       <div class="autherr"></div>
       <button type="submit" class="authgo">${mode === 'signup' ? t('signupBtn') : t('loginBtn')}</button>
       ${pendingJoin() ? '' : `<button type="button" class="authguest">${t('guest')}</button>`}
@@ -1809,6 +1812,7 @@ function showAuth(mode) {
   a.classList.add('show');
   const f = a.querySelector('form'), err = a.querySelector('.autherr'), go = a.querySelector('.authgo');
   a.querySelectorAll('.authtabs button').forEach(b => b.onclick = () => showAuth(b.dataset.m));
+  if (f.native) f.native.onchange = () => { joinLang = f.native.value; };
   if (a.querySelector('.authguest')) a.querySelector('.authguest').onclick = continueAsGuest;
   f.onsubmit = async e => {
     e.preventDefault(); err.textContent = '';
@@ -1838,7 +1842,12 @@ function hideAuth() { document.getElementById('auth').classList.remove('show'); 
    (id "t:<uuid>"), z tym samym systemem powtórek. S.course: 'pt' = portugalski, 'class' = zdania z grupy.
    ========================================================= */
 const JOIN_KEY = 'scroll-pt-join';
-const CLASS = { groups: [], items: [] };
+const CLASS = { groups: [], items: [], lang: 'pl' };   // lang = język ojczysty ucznia: na niego są tłumaczenia zdań
+/* Lista ta sama co w nauczyciel.html; nazwy w danym języku („italiano”), żeby uczeń znalazł swój */
+const NATIVE = 'pl it es pt fr de nl uk ru cs sk hu ro bg el tr ar he hi bn zh ja ko vi th id sv no da fi hr sr sl lt lv et'.split(' ');
+const nativeName = l => { try { return new Intl.DisplayNames([l], { type: 'language' }).of(l); } catch (e) { return l; } };
+const phoneLang = () => (navigator.languages || [navigator.language || '']).map(l => l.slice(0, 2).toLowerCase()).map(l => l === 'nb' || l === 'nn' ? 'no' : l).find(l => NATIVE.includes(l)) || '';
+let joinLang = null;                            // wybór na ekranie dołączania; '' = język grupy
 const CLASS_UNIT = { id: 'class', title: 'Od nauczyciela', titleEn: 'From your teacher', emoji: '🎓', bg: ['#14532d', '#052e16'], items: [] };
 const CLASS_AUDIO = new Map();                  // tekst zdania -> { url, lang }
 function inClass() { return S.course === 'class' && CLASS.groups.length > 0; }
@@ -1858,20 +1867,28 @@ const CLS_T = {
         capLearn: x => [`Z ostatniej lekcji: <b>${x}</b> 🎓`, `Zapamiętaj: <b>${x}</b> 💡`, `Nowe zdanie od nauczyciela: <b>${x}</b>`],
         tagLearn: '#angielski', start: '🎓 Zdania z lekcji', limitT: n => `${n} nowych zdań zrobione!`,
         dayNew: (d, n) => `Nowe zdania: ${d}/${n || '∞'}`, limitSet: n => n ? `Limit: ${n} nowych zdań dziennie` : 'Bez limitu nowych zdań',
-        ttsNoPt: 'Telefon nie przeczytał zdania. Android: Ustawienia → Zamiana tekstu na mowę → zainstaluj angielski. iPhone: Ustawienia → Dostępność → Treść mówiona → Głosy → Angielski.' },
+        ttsNoPt: 'Telefon nie przeczytał zdania. Android: Ustawienia → Zamiana tekstu na mowę → zainstaluj angielski. iPhone: Ustawienia → Dostępność → Treść mówiona → Głosy → Angielski.',
+        hello: n => `Hi, ${n}! 👋`, askPlaceholder: 'Napisz po angielsku…', askFirst: 'Napisz odpowiedź jako pierwszy 👇 Wielkie litery i kropki nie mają znaczenia.',
+        replyBy: '@teacher', okReply: ['Perfect! 👏', 'Well done! 🎉', 'Exactly! 💪'],
+        accentReply: x => `Almost perfect! Poprawnie: ${x} 😉`, typoReply: x => `Almost! Poprawnie: ${x} ✍️`,
+        usedWord: w => `Nice! Jest „${w}” w zdaniu 👏`, genericReply: ['😄👍', 'Nice! 🙌', '👏👏'] },
   en: { newWord: 'New sentence', qSay: 'How do you say it in English?', askTranslate: 'How do you say it in English?',
         praise: ['Great! 🎉', 'Perfect! ✨', 'Well done! 👏', 'Excellent! 💪', 'Nice! 🙌'],
         capLearn: x => [`From your last lesson: <b>${x}</b> 🎓`, `Remember this: <b>${x}</b> 💡`, `New sentence from your teacher: <b>${x}</b>`],
         tagLearn: '#english', start: '🎓 Sentences from class', limitT: n => `${n} new sentences done!`,
         dayNew: (d, n) => `New sentences: ${d}/${n || '∞'}`, limitSet: n => n ? `Limit: ${n} new sentences a day` : 'No limit on new sentences',
-        ttsNoPt: 'The phone didn’t read the sentence. Android: Settings → Text-to-speech → install English. iPhone: Settings → Accessibility → Spoken Content → Voices → English.' },
+        ttsNoPt: 'The phone didn’t read the sentence. Android: Settings → Text-to-speech → install English. iPhone: Settings → Accessibility → Spoken Content → Voices → English.',
+        hello: n => `Hi, ${n}! 👋`, askPlaceholder: 'Write in English…', askFirst: 'Be the first to answer 👇 Capitals and punctuation don’t matter.',
+        replyBy: '@teacher', okReply: ['Perfect! 👏', 'Well done! 🎉', 'Exactly! 💪'],
+        accentReply: x => `Almost perfect! Correct: ${x} 😉`, typoReply: x => `Almost! Correct: ${x} ✍️`,
+        usedWord: w => `Nice! You used “${w}” 👏`, genericReply: ['😄👍', 'Nice! 🙌', '👏👏'] },
 };
 const CLS_TXT = {
-  pl: { joined: g => `Dołączono do grupy „${g}” 🎓`, joinErr: 'Nie znaleziono grupy z tego linku. Poproś nauczyciela o nowy.',
+  pl: { joined: g => `Dołączono do grupy „${g}” 🎓`, nativeQ: 'Twój język ojczysty (na niego tłumaczymy zdania)', nativeGroup: 'taki jak w grupie', joinErr: 'Nie znaleziono grupy z tego linku. Poproś nauczyciela o nowy.',
         joinInfo: 'Dołączasz do grupy nauczyciela. Załóż konto albo zaloguj się, żeby zdania z lekcji trafiały do Twojego feedu.',
         emptyT: 'Czekamy na zdania z lekcji', emptyS: 'Twój nauczyciel nie dodał jeszcze zdań. Pojawią się tutaj same, gdy tylko je wpisze.',
         newItems: n => `Nowe zdania od nauczyciela: ${n} 🎓`, course: 'Czego się uczysz', coursePt: '🇵🇹 Portugalski' },
-  en: { joined: g => `You joined “${g}” 🎓`, joinErr: 'Group from this link not found. Ask your teacher for a new one.',
+  en: { joined: g => `You joined “${g}” 🎓`, nativeQ: 'Your native language (we translate sentences into it)', nativeGroup: 'same as the group', joinErr: 'Group from this link not found. Ask your teacher for a new one.',
         joinInfo: 'You are joining your teacher’s group. Sign up or log in so sentences from class land in your feed.',
         emptyT: 'Waiting for sentences from class', emptyS: 'Your teacher hasn’t added any sentences yet. They will show up here as soon as they do.',
         newItems: n => `New sentences from your teacher: ${n} 🎓`, course: 'What you’re learning', coursePt: '🇵🇹 Portuguese' },
@@ -1884,9 +1901,10 @@ function classPhoto(p) {
   return { src: p.src, by: String(p.by || 'Wikimedia Commons').slice(0, 60), lic: String(p.lic || '').slice(0, 30), url };
 }
 function classItemFrom(row, accent) {
+  const mean = (row.translations || {})[CLASS.lang] || row.translation;
   const id = 't:' + row.id;
   const it = BY_ID[id] || { id, unit: CLASS_UNIT, cls: true, say: '' };
-  Object.assign(it, { pt: row.text, pl: row.translation, en: row.translation, ex: [row.text, row.translation, row.translation, row.keyword || undefined], audio: row.audio_url || null, photo: classPhoto(row.photo), accent, at: row.created_at });
+  Object.assign(it, { pt: row.text, pl: mean, en: mean, ex: [row.text, mean, mean, row.keyword || undefined], audio: row.audio_url || null, photo: classPhoto(row.photo), accent, at: row.created_at });
   CLASS_AUDIO.set(row.text.replace(/…/g, '').trim(), { url: it.audio, lang: accent });
   return it;
 }
@@ -1894,10 +1912,11 @@ function classItemFrom(row, accent) {
 async function loadClassItems() {
   if (!sb || !CLASS.groups.length) return 0;
   const ids = CLASS.groups.map(g => g.id), accent = Object.fromEntries(CLASS.groups.map(g => [g.id, g.accent]));
-  const { data, error } = await sb.from('group_items').select('id, group_id, text, keyword, translation, audio_url, photo, created_at').in('group_id', ids).order('created_at');
+  const { data, error } = await sb.from('group_items').select('id, group_id, text, keyword, translations, audio_url, photo, created_at').in('group_id', ids).order('created_at');
   if (error) throw error;
   const before = new Set(classItems().map(it => it.id));
-  const list = (data || []).map(r => classItemFrom(r, accent[r.group_id]));
+  const ready = (data || []).filter(r => (r.translations || {})[CLASS.lang]);   // bez tłumaczenia na język ucznia zdanie czeka (dopisze je panel nauczyciela)
+  const list = ready.map(r => classItemFrom(r, accent[r.group_id]));
   const keep = new Set(list.map(it => it.id));
   classItems().forEach(it => { if (!keep.has(it.id)) { delete BY_ID[it.id]; const i = ALL.indexOf(it); if (i >= 0) ALL.splice(i, 1); } });   // usunięte przez nauczyciela
   list.forEach(it => { if (!BY_ID[it.id]) { BY_ID[it.id] = it; ALL.push(it); } });
@@ -1909,14 +1928,16 @@ async function loadClass(user) {
   const code = pendingJoin();
   if (code) {
     try { localStorage.removeItem(JOIN_KEY); } catch (e) {}
-    const { data, error } = await sb.rpc('join_group', { p_code: code, p_nick: S.nick || null });
+    const { data, error } = await sb.rpc('join_group', { p_code: code, p_nick: S.nick || null, p_lang: joinLang || null });
     if (error || !data || !data.length) toast(ct('joinErr'));
-    else { S.course = 'class'; save(); toast(ct('joined')(data[0].name)); }
+    else { S.course = 'class'; if (joinLang) S.lang = joinLang === 'pl' ? 'pl' : 'en'; save(); paintLang(); toast(ct('joined')(data[0].name)); }
   }
   try {
-    const { data, error } = await sb.from('group_members').select('group_id, groups(id, name, accent)').eq('user_id', user.id);
+    const { data, error } = await sb.from('group_members').select('group_id, native_lang, groups(id, name, accent, native_lang)').eq('user_id', user.id).order('joined_at');
     if (error) throw error;
     CLASS.groups = (data || []).map(r => r.groups).filter(Boolean);
+    const own = (data || []).find(r => r.groups);
+    if (own) CLASS.lang = own.native_lang || own.groups.native_lang;
     if (CLASS.groups.length) { CLASS_UNIT.title = CLASS_UNIT.titleEn = CLASS.groups[0].name; await loadClassItems(); }
   } catch (e) { CLASS.groups = []; }            // bez tabel klasy (stara baza) appka działa jak dotąd
   if (!CLASS.groups.length && S.course === 'class') S.course = 'pt';
@@ -2190,7 +2211,7 @@ function renderComments() {
   const rows = [...(c.mine || []), ...seedComments(c)].map(m => {
     const who = m.me ? (S.nick || t('you')) : '@' + m.u, sub = m.pt && !m.me ? `<div class="ctr">${esc(isEn() ? m.en : m.pl)}</div>` : '';
     const text = m.me || !m.pt ? (m.me ? m.text : (isEn() ? m.en : m.pl)) : m.pt;
-    const reply = m.reply ? `<div class="creply"><b>@professor.rui</b> ${esc(m.reply)}</div>` : '';
+    const reply = m.reply ? `<div class="creply"><b>${esc(t('replyBy'))}</b> ${esc(m.reply)}</div>` : '';
     return `<div class="cm ${m.me ? 'me' : ''}"><div class="cbody"><b>${esc(who)}</b> ${esc(text)}${sub}${reply}</div>
       <div class="clike">♥<small>${m.likes || ''}</small></div></div>`;
   }).join('');

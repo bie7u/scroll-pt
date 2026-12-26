@@ -112,6 +112,16 @@ Jednorazowa konfiguracja:
    Głosy: George (brytyjski) i Sarah (amerykański); zmiana przez sekrety `VOICE_EN_GB` / `VOICE_EN_US`.
    Limit: 300 nagrań dziennie na nauczyciela (`TTS_DAILY_LIMIT`).
 
+
+Języki uczniów: nauczyciel pisze tylko po angielsku, a zdania tłumaczą się na język ojczysty każdego ucznia.
+Grupa ma język domyślny (`groups.native_lang`), uczeń może mieć własny (`group_members.native_lang`): wybiera go przy
+dołączaniu, nauczyciel może go zmienić na liście uczniów. Tłumaczenia są w `group_items.translations`
+(`{"it": "…", "pl": "…"}`). Tłumaczy Chrome na komputerze nauczyciela (wbudowane Translator API:
+za darmo, bez klucza); w innych przeglądarkach nauczyciel wpisuje tłumaczenie ręcznie. Gdy dojdzie nowy język, brakujące
+tłumaczenia dopisuje panel, kiedy nauczyciel go otworzy; do tego czasu uczeń nie widzi zdania. Lista języków: `LANGS` w `nauczyciel.html` i `NATIVE` w `index.html` (muszą być takie same).
+Menu appki jest po polsku albo angielsku: uczeń z innym językiem niż polski dostaje angielskie.
+Po zmianie `klasa.sql` najpierw uruchom skrypt w Supabase, dopiero potem publikuj stronę.
+
 Kto co widzi (RLS, testy w Postgresie przy dodawaniu): nauczyciel tylko swoje grupy, ich zdania i postęp
 swoich uczniów (odczyt); uczeń zdania swojej grupy i te przypisane do niego; obcy nic. Grupę może założyć
 tylko osoba z tabeli `teachers`. Dołączyć można wyłącznie kodem (funkcja `join_group`).

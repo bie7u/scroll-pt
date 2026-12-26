@@ -43,6 +43,18 @@ create table if not exists public.group_items (
 -- dla bazy, w której tabela powstała przed dodaniem zdjęć
 alter table public.group_items add column if not exists photo jsonb
   check (photo is null or (jsonb_typeof(photo) = 'object' and length(photo::text) < 2000));
+
+-- Język ojczysty: grupy (domyślny dla nowych uczniów) i ucznia (puste = taki jak grupy). Kod ISO, np. 'it'.
+alter table public.groups        add column if not exists native_lang text not null default 'pl' check (native_lang ~ '^[a-z]{2}$');
+alter table public.group_members add column if not exists native_lang text check (native_lang ~ '^[a-z]{2}$');
+-- Tłumaczenia zdania na języki uczniów: {"it": "...", "pl": "..."}. Uzupełnia je panel nauczyciela (tłumacz w Chrome).
+-- Stara kolumna translation zostaje dla starszej wersji appki (tłumaczenie na język grupy, może być puste).
+alter table public.group_items   add column if not exists translations jsonb not null default '{}'
+  check (jsonb_typeof(translations) = 'object' and length(translations::text) < 20000);
+alter table public.group_items   alter column translation drop not null;
+update public.group_items i set translations = jsonb_build_object(g.native_lang, i.translation)
+  from public.groups g where g.id = i.group_id and i.translations = '{}' and i.translation is not null;
+
 create index if not exists group_items_group on public.group_items (group_id, created_at);
 
 -- Funkcje pomocnicze. security definer: sprawdzają przynależność bez zapętlania reguł RLS.
@@ -64,7 +76,8 @@ $$ select exists (select 1 from group_members m join groups g on g.id = m.group_
                   where m.user_id = uid and g.teacher_id = auth.uid()) $$;
 
 -- Dołączenie do grupy kodem z linku zaproszenia (uczeń musi być zalogowany).
-create or replace function public.join_group(p_code text, p_nick text default null)
+drop function if exists public.join_group(text, text);          -- wersja bez języka ucznia
+create or replace function public.join_group(p_code text, p_nick text default null, p_lang text default null)
   returns table (id uuid, name text, accent text)
   language plpgsql security definer set search_path = public as
 $$
@@ -73,19 +86,21 @@ begin
   if auth.uid() is null then raise exception 'not logged in'; end if;
   select * into g from groups where code = upper(trim(p_code));
   if not found then raise exception 'group not found'; end if;
-  insert into group_members (group_id, user_id, nick) values (g.id, auth.uid(), left(p_nick, 40))
-    on conflict (group_id, user_id) do update set nick = coalesce(excluded.nick, group_members.nick);
+  insert into group_members (group_id, user_id, nick, native_lang) values (g.id, auth.uid(), left(p_nick, 40), p_lang)
+    on conflict (group_id, user_id) do update set nick = coalesce(excluded.nick, group_members.nick),
+                                                  native_lang = coalesce(excluded.native_lang, group_members.native_lang);
   return query select g.id, g.name, g.accent;
 end
 $$;
 
-revoke all on function public.join_group(text, text) from public, anon;
-grant execute on function public.join_group(text, text) to authenticated;
+revoke all on function public.join_group(text, text, text) from public, anon;
+grant execute on function public.join_group(text, text, text) to authenticated;
 grant execute on function public.is_teacher(), public.teaches_group(uuid), public.in_group(uuid), public.teaches_user(uuid) to authenticated;
 
 grant select on public.teachers to authenticated;
 grant select, insert, update, delete on public.groups to authenticated;
 grant select, delete on public.group_members to authenticated;
+grant update (native_lang) on public.group_members to authenticated;   -- nauczyciel poprawia język ucznia
 grant select, insert, update, delete on public.group_items to authenticated;
 
 alter table public.teachers      enable row level security;
@@ -113,6 +128,9 @@ create policy "members: odczyt" on public.group_members for select using (user_i
 drop policy if exists "members: usunięcie" on public.group_members;
 create policy "members: usunięcie" on public.group_members for delete using (user_id = auth.uid() or public.teaches_group(group_id));
 
+drop policy if exists "members: język" on public.group_members;
+create policy "members: język" on public.group_members for update using (public.teaches_group(group_id)) with check (public.teaches_group(group_id));
+
 -- group_items: nauczyciel grupy wszystko; uczeń czyta zdania grupy i te przypisane do niego
 drop policy if exists "items: odczyt" on public.group_items;
 create policy "items: odczyt" on public.group_items for select using (
@@ -132,3 +150,5 @@ create policy "progress: odczyt przez nauczyciela" on public.progress for select
 
 -- Nagrania lektora: publiczny kubełek (pliki zapisuje tylko Edge Function "tts" kluczem serwisowym)
 insert into storage.buckets (id, name, public) values ('tts', 'tts', true) on conflict (id) do nothing;
+
+notify pgrst, 'reload schema';
