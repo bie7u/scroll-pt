@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="pl" translate="no" class="notranslate">
+<html lang="en" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="google" content="notranslate">
 <meta name="theme-color" content="#0b1220">
-<title>Scroll · panel nauczyciela</title>
+<title>Scroll · Teacher panel</title>
 <link rel="icon" href="icons/favicon-32.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
 <style>
@@ -43,9 +43,23 @@
   .acts { display: flex; flex-direction: column; gap: 6px; }
   .stud { border-top: 1px solid var(--line); padding: 10px 0; }
   .stud:first-of-type { border-top: 0; }
-  .bar { height: 6px; background: #0e1628; border-radius: 6px; overflow: hidden; margin: 6px 0; }
-  .bar i { display: block; height: 100%; background: var(--accent); }
-  .trouble { font-size: 14px; color: var(--warn); }
+  .stud h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tile { background: #0e1628; border-radius: 10px; padding: 10px; min-width: 0; }
+  .tile b { display: block; font-size: 20px; line-height: 1.2; } .tile span { display: block; font-size: 13px; } .tile small { color: var(--muted); font-size: 12px; }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .days { display: flex; gap: 2px; height: 72px; border-bottom: 1px solid var(--line); }
+  .day { flex: 1; position: relative; display: flex; align-items: flex-end; justify-content: center; outline: none; }
+  .day i { display: block; width: 100%; max-width: 24px; background: var(--accent); border-radius: 4px 4px 0 0; }
+  .day:hover, .day:focus { background: rgba(255,255,255,.05); }
+  .day .tip { display: none; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: #1f2b45; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 13px; white-space: nowrap; z-index: 5; pointer-events: none; }
+  .day:nth-child(-n+3) .tip { left: 0; transform: none; } .day:nth-last-child(-n+3) .tip { left: auto; right: 0; transform: none; }
+  .day:hover .tip, .day:focus .tip { display: block; }
+  .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .stud table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .stud th, .stud td { text-align: right; padding: 4px 6px; border-top: 1px solid var(--line); } .stud th { color: var(--muted); font-weight: 500; }
+  .stud th:first-child, .stud td:first-child { text-align: left; }
+  .trouble { margin-top: 10px; font-size: 14px; color: var(--warn); }
   details summary { cursor: pointer; color: var(--muted); margin-top: 10px; }
   .hidden { display: none !important; }
   .pics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
@@ -58,7 +72,7 @@
 </style>
 </head>
 <body>
-<main id="app"><p class="muted">Ładowanie…</p></main>
+<main id="app"><p class="muted">Loading…</p></main>
 <script>
 /* Panel nauczyciela: grupy, link zaproszenia, zdania dla uczniów, postęp uczniów.
    Dane: supabase/klasa.sql (reguły RLS pilnują, kto co widzi). Lektor: Edge Function "tts". */
@@ -71,9 +85,9 @@ const group = () => G.groups.find(g => g.id === G.gid);
 const inviteLink = g => new URL('index.html?join=' + g.code, location.href).href;
 /* Języki ojczyste uczniów (ta sama lista co w index.html) */
 const LANGS = 'pl it es pt fr de nl uk ru cs sk hu ro bg el tr ar he hi bn zh ja ko vi th id sv no da fi hr sr sl lt lv et'.split(' ');
-const langNames = new Intl.DisplayNames(['pl'], { type: 'language' });
+const langNames = new Intl.DisplayNames(['en'], { type: 'language' });
 const langName = l => langNames.of(l);
-const langOpts = sel => LANGS.map(l => [langName(l), l]).sort((a, b) => a[0].localeCompare(b[0], 'pl')).map(([n, l]) => `<option value="${l}" ${l === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
+const langOpts = sel => LANGS.map(l => [langName(l), l]).sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, l]) => `<option value="${l}" ${l === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
 const memberLang = m => (m && m.native_lang) || group().native_lang;
 /* Na jakie języki trzeba przetłumaczyć zdanie: dla jednego ucznia jego język, dla grupy wszystkie */
 function langsFor(studentId) {
@@ -91,39 +105,40 @@ function highlight(sentence, kw) {
   const i = safe.toLowerCase().indexOf(esc(kw).toLowerCase());
   return i < 0 ? safe : safe.slice(0, i) + '<mark>' + safe.slice(i, i + esc(kw).length) + '</mark>' + safe.slice(i + esc(kw).length);
 }
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const ago = iso => {
-  if (!iso) return 'jeszcze nie';
-  const m = Math.round((Date.now() - new Date(iso)) / 60000);
-  return m < 60 ? `${m} min temu` : m < 1440 ? `${Math.round(m / 60)} godz. temu` : `${Math.round(m / 1440)} dni temu`;
+  if (!iso) return 'never';
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${plural(Math.round(m / 1440), 'day')} ago`;
 };
 
 /* ===== Logowanie (to samo konto co w appce) ===== */
 function showLogin(msg) {
-  app.innerHTML = `<header><h1>🎓 Panel nauczyciela</h1></header>
+  app.innerHTML = `<header><h1>🎓 Teacher panel</h1></header>
     <form class="card" id="login">
-      <h2>Zaloguj się</h2><p class="muted">Tym samym kontem co w appce Scroll.</p>
-      <label>E-mail</label><input name="email" type="email" autocomplete="email" required>
-      <label>Hasło</label><input name="password" type="password" autocomplete="current-password" required>
+      <h2>Log in</h2><p class="muted">Use the same account as in the Scroll app.</p>
+      <label>Email</label><input name="email" type="email" autocomplete="email" required>
+      <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
       <div class="err">${esc(msg || '')}</div>
-      <button>Zaloguj</button>
+      <button>Log in</button>
     </form>`;
   const f = document.getElementById('login');
   f.onsubmit = async e => {
     e.preventDefault();
     const { data, error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
-    if (error) { f.querySelector('.err').textContent = /invalid/i.test(error.message) ? 'Zły e-mail albo hasło.' : error.message; return; }
+    if (error) { f.querySelector('.err').textContent = /invalid/i.test(error.message) ? 'Wrong email or password.' : error.message; return; }
     start(data.session.user);
   };
 }
 async function start(user) {
   G.user = user;
   const { data: t, error } = await sb.from('teachers').select('user_id').eq('user_id', user.id).maybeSingle();
-  if (error) { app.innerHTML = `<div class="card"><h2>Baza nie jest gotowa</h2><p class="muted">Brakuje tabel trybu klasy. Uruchom <b>supabase/klasa.sql</b> w Supabase (SQL Editor).</p><p class="err">${esc(error.message)}</p></div>`; return; }
+  if (error) { app.innerHTML = `<div class="card"><h2>The database is not ready</h2><p class="muted">Class tables are missing. Run <b>supabase/klasa.sql</b> in Supabase (SQL Editor).</p><p class="err">${esc(error.message)}</p></div>`; return; }
   if (!t) {
-    app.innerHTML = `<header><h1>🎓 Panel nauczyciela</h1><button class="ghost small" id="out">Wyloguj</button></header>
-      <div class="card"><h2>To konto nie ma jeszcze dostępu do panelu</h2>
-      <p>Zalogowano jako <b>${esc(user.email)}</b>. Panel jest na razie tylko dla nauczycieli z pilotażu.</p>
-      <p class="muted">Napisz do nas, a dodamy Ci dostęp.</p></div>`;
+    app.innerHTML = `<header><h1>🎓 Teacher panel</h1><button class="ghost small" id="out">Log out</button></header>
+      <div class="card"><h2>This account doesn’t have access to the panel yet</h2>
+      <p>You are logged in as <b>${esc(user.email)}</b>. For now the panel is only for teachers in the pilot.</p>
+      <p class="muted">Contact us and we’ll give you access.</p></div>`;
     document.getElementById('out').onclick = logout;
     return;
   }
@@ -158,7 +173,7 @@ async function loadGroup() {
 
 /* ===== Tłumacz wbudowany w Chrome (Translator API): darmowy, bez klucza, działa na komputerze nauczyciela.
    Przy pierwszym użyciu języka Chrome pobiera jego paczkę i wymaga do tego świeżego kliknięcia albo pisania. ===== */
-const TR_OFF = 'Automatyczne tłumaczenie działa w Chrome na komputerze. W tej przeglądarce wpisz tłumaczenie ręcznie.';
+const TR_OFF = 'Automatic translation works in Chrome on a computer. In this browser, please type the translation yourself.';
 const TRANSLATORS = new Map();
 function translatorFor(l) {
   if (!TRANSLATORS.has(l)) {
@@ -181,8 +196,8 @@ async function translateText(text, langs) {
     catch (e) { (e.message === 'unavailable' ? no : retry).push(l); }
   }));
   const list = a => a.map(langName).join(', ');
-  return { translations, problem: [no.length ? `Chrome nie tłumaczy na: ${list(no)}. Wpisz ręcznie.` : '',
-    retry.length ? `Nie udało się jeszcze przetłumaczyć na: ${list(retry)}. Kliknij ponownie albo wpisz ręcznie.` : ''].filter(Boolean).join(' ') };
+  return { translations, problem: [no.length ? `Chrome can’t translate into: ${list(no)}. Please type it yourself.` : '',
+    retry.length ? `Not translated yet: ${list(retry)}. Click again or type it yourself.` : ''].filter(Boolean).join(' ') };
 }
 /* Dopisuje brakujące tłumaczenia w całej grupie; odświeża same zdania, żeby nie skasować tego, co nauczyciel właśnie pisze */
 let filling = false;
@@ -214,7 +229,7 @@ async function record(item) {
     let detail = '';
     try { detail = error && error.context && (await error.context.json()).error; } catch (e) {}
     if (!detail || /not set|not found|404|Failed to send/i.test(detail + (error && error.message))) G.ttsOff = true;   // lektor jeszcze niewłączony: nie próbujemy przy każdym zdaniu
-    toast(G.ttsOff ? 'Lektor jeszcze nie działa: uczniowie usłyszą głos telefonu.' : 'Nie udało się nagrać: ' + (detail || error.message));
+    toast(G.ttsOff ? 'Recorded voice is not set up yet: students will hear their phone’s voice.' : 'Recording failed: ' + (detail || error.message));
     return false;
   }
   item.audio_url = data.audio_url;
@@ -249,18 +264,18 @@ async function searchPhotos(q) {
       PHOTO_CACHE.set(q, res); return res;
     } catch (e) { await new Promise(r => setTimeout(r, 1500)); }
   }
-  throw new Error('Wyszukiwarka zdjęć jest chwilowo zajęta. Spróbuj za chwilę.');
+  throw new Error('Photo search is busy right now. Try again in a moment.');
 }
 /* Siatka do wyboru: pierwszy kafelek „bez zdjęcia” (appka weźmie neutralne zdjęcie z puli) */
 function pickerHtml(q) {
-  return `<div class="row"><input class="pq" maxlength="80" placeholder="czego szukać, po angielsku, np. clock" value="${esc(q || '')}"><button type="button" class="ghost small pqgo">Szukaj</button></div>
+  return `<div class="row"><input class="pq" maxlength="80" placeholder="what to search for, e.g. clock" value="${esc(q || '')}"><button type="button" class="ghost small pqgo">Search</button></div>
     <div class="pics"></div><div class="credit pcred"></div>`;
 }
 function bindPicker(box, current, onPick) {
   const grid = box.querySelector('.pics'), inp = box.querySelector('.pq'), cred = box.querySelector('.pcred');
   let list = [], sel = current || null, lastQ = null;
   const draw = () => {
-    grid.innerHTML = `<button type="button" class="none ${sel ? '' : 'on'}" data-i="-1" title="Appka dobierze neutralne zdjęcie">bez<br>zdjęcia</button>` +
+    grid.innerHTML = `<button type="button" class="none ${sel ? '' : 'on'}" data-i="-1" title="The app will pick a neutral photo">no<br>photo</button>` +
       list.map((p, i) => `<button type="button" data-i="${i}" class="${sel && sel.src === p.src ? 'on' : ''}" style="background-image:url('${esc(p.src)}')" title="${esc(p.by)}"></button>`).join('');
     cred.textContent = sel ? `📷 ${sel.by} · ${sel.lic}` : '';
     grid.querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = i < 0 ? null : list[i]; draw(); onPick(sel); });
@@ -268,10 +283,10 @@ function bindPicker(box, current, onPick) {
   const go = async () => {
     if (inp.value.trim() === lastQ) return;            // to samo hasło: nie przerysowujemy siatki (kliknięcie w zdjęcie by przepadło)
     lastQ = inp.value.trim();
-    grid.innerHTML = '<span class="muted">Szukam…</span>';
-    try { list = await searchPhotos(inp.value); if (!list.length) cred.textContent = 'Nic nie znalazłem. Wpisz coś prostszego, np. „phone”, „rain”, „friends”.'; }
+    grid.innerHTML = '<span class="muted">Searching…</span>';
+    try { list = await searchPhotos(inp.value); if (!list.length) cred.textContent = 'Nothing found. Try something simpler, e.g. “phone”, “rain”, “friends”.'; }
     catch (e) { list = []; lastQ = null; cred.textContent = e.message; }
-    draw(); if (!list.length && inp.value) cred.textContent = cred.textContent || 'Nic nie znalazłem.';
+    draw(); if (!list.length && inp.value) cred.textContent = cred.textContent || 'Nothing found.';
   };
   box.querySelector('.pqgo').onclick = go;
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
@@ -282,16 +297,16 @@ function bindPicker(box, current, onPick) {
 /* ===== Widok ===== */
 function render() {
   const g = group();
-  app.innerHTML = `<header><h1>🎓 Panel nauczyciela</h1>
+  app.innerHTML = `<header><h1>🎓 Teacher panel</h1>
       ${G.groups.length ? `<select id="gsel" class="fit" style="width:auto">${G.groups.map(x => `<option value="${x.id}" ${x.id === G.gid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
-      <button class="ghost small" id="out">Wyloguj</button></header>
+      <button class="ghost small" id="out">Log out</button></header>
     ${g ? groupView(g) : ''}
-    <details class="card" ${G.groups.length ? '' : 'open'}><summary>${G.groups.length ? '＋ Nowa grupa' : 'Załóż pierwszą grupę'}</summary>
-      <form id="newg"><label>Nazwa grupy (widzą ją uczniowie)</label><input name="name" maxlength="60" placeholder="np. Angielski B1 – Ola i Kuba" required>
-      <label>Język ojczysty uczniów (na niego tłumaczymy zdania)</label><select name="native">${langOpts('pl')}</select>
-      <p class="muted">Gdy ktoś w grupie mówi innym językiem, wybierze go przy dołączaniu. Możesz go też zmienić na liście uczniów.</p>
-      <label>Akcent lektora</label><select name="accent"><option value="en-GB">brytyjski</option><option value="en-US">amerykański</option></select>
-      <div class="err"></div><button>Załóż grupę</button></form></details>`;
+    <details class="card" ${G.groups.length ? '' : 'open'}><summary>${G.groups.length ? '＋ New group' : 'Create your first group'}</summary>
+      <form id="newg"><label>Group name (students see it)</label><input name="name" maxlength="60" placeholder="e.g. English B1 – Tuesday class" required>
+      <label>Students’ native language (sentences are translated into it)</label><select name="native">${langOpts('pl')}</select>
+      <p class="muted">If someone in the group speaks another language, they choose it when they join. You can also change it in the student list.</p>
+      <label>Voice accent</label><select name="accent"><option value="en-GB">British</option><option value="en-US">American</option></select>
+      <div class="err"></div><button>Create group</button></form></details>`;
   document.getElementById('out').onclick = logout;
   const sel = document.getElementById('gsel'); if (sel) sel.onchange = () => { G.gid = sel.value; loadGroup(); };
   const ng = document.getElementById('newg');
@@ -299,73 +314,104 @@ function render() {
     e.preventDefault();
     const { data, error } = await sb.from('groups').insert({ name: ng.elements.name.value.trim(), accent: ng.accent.value, native_lang: ng.native.value }).select().single();
     if (error) { ng.querySelector('.err').textContent = error.message; return; }
-    G.gid = data.id; toast('Grupa założona. Wyślij uczniom link zaproszenia.'); loadGroups();
+    G.gid = data.id; toast('Group created. Send your students the invite link.'); loadGroups();
   };
   if (g) bindGroup(g);
 }
 function groupView(g) {
-  const forOpts = `<option value="">cała grupa</option>` + G.members.map(m => `<option value="${m.user_id}">${esc(m.nick || 'uczeń')}</option>`).join('');
+  const forOpts = `<option value="">whole group</option>` + G.members.map(m => `<option value="${m.user_id}">${esc(m.nick || 'student')}</option>`).join('');
   return `
-    <section class="card"><h2>Zaproś uczniów</h2>
-      <p class="muted">Uczeń (albo rodzic) otwiera link na telefonie, zakłada konto i od razu dostaje zdania z tej grupy.</p>
+    <section class="card"><h2>Invite students</h2>
+      <p class="muted">The student (or a parent) opens the link on a phone, creates an account and gets this group’s sentences right away.</p>
       <div class="link" id="ilink">${esc(inviteLink(g))}</div>
-      <div class="row" style="margin-top:8px"><button class="small" id="copy">Kopiuj link</button>${navigator.share ? '<button class="small ghost" id="share">Udostępnij</button>' : ''}<span class="muted fit">Kod: <b>${esc(g.code)}</b></span></div>
-      <label>Język ojczysty grupy</label><select id="glang">${langOpts(g.native_lang)}</select>
+      <div class="row" style="margin-top:8px"><button class="small" id="copy">Copy link</button>${navigator.share ? '<button class="small ghost" id="share">Share</button>' : ''}<span class="muted fit">Code: <b>${esc(g.code)}</b></span></div>
+      <label>Group’s native language</label><select id="glang">${langOpts(g.native_lang)}</select>
     </section>
 
-    <form class="card" id="add"><h2>Dodaj zdanie</h2>
-      <label>Zdanie po angielsku</label><textarea name="text" maxlength="300" placeholder="I've been meaning to call you." required></textarea>
-      <div id="trs"></div><div class="muted" id="trinfo">Tłumaczenie pojawi się samo, gdy wpiszesz zdanie. Możesz je poprawić.</div>
-      <div class="row"><div><label>Słowo kluczowe (opcjonalnie)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
-        <div><label>Dla kogo</label><select name="student">${forOpts}</select></div></div>
-      <p class="muted">Słowo kluczowe appka podświetli i zrobi z niego zadanie z luką.</p>
-      <label>Zdjęcie w tle (opcjonalnie)</label><div id="pick">${pickerHtml('')}</div>
-      <p class="muted">Zdjęcia z Wikimedia Commons, na wolnych licencjach. Wyszukiwarka zna angielskie słowa: przy idiomach wpisz coś konkretnego, np. „clock” zamiast „ran out of time”.</p>
-      <div class="err"></div><button>Dodaj</button>
-      <details><summary>Wklej kilka zdań naraz</summary>
-        <p class="muted">Jedno zdanie w linii: <b>zdanie | tłumaczenie | słowo kluczowe</b>. Wystarczy samo zdanie: puste tłumaczenie zrobi się samo (np. <b>zdanie | | słowo</b>). Zdjęcie dobiorę sam, zmienisz je na liście poniżej.</p>
+    <form class="card" id="add"><h2>Add a sentence</h2>
+      <label>Sentence in English</label><textarea name="text" maxlength="300" placeholder="I've been meaning to call you." required></textarea>
+      <div id="trs"></div><div class="muted" id="trinfo">The translation appears by itself once you type the sentence. You can correct it.</div>
+      <div class="row"><div><label>Key phrase (optional)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
+        <div><label>For</label><select name="student">${forOpts}</select></div></div>
+      <p class="muted">The app highlights the key phrase and turns it into a fill-the-gap exercise.</p>
+      <label>Background photo (optional)</label><div id="pick">${pickerHtml('')}</div>
+      <p class="muted">Free-licence photos from Wikimedia Commons. For idioms, search for something concrete, e.g. “clock” instead of “ran out of time”.</p>
+      <div class="err"></div><button>Add</button>
+      <details><summary>Paste several sentences at once</summary>
+        <p class="muted">One sentence per line: <b>sentence | translation | key phrase</b>. The sentence alone is enough: an empty translation is filled in for you (e.g. <b>sentence | | key phrase</b>). Photos are picked automatically; you can change them in the list below.</p>
         <textarea name="bulk" style="min-height:120px" placeholder="She ran out of time. | | ran out of"></textarea>
-        <div class="err" id="berr"></div><button type="button" id="bulkgo" class="ghost">Dodaj wszystkie</button>
+        <div class="err" id="berr"></div><button type="button" id="bulkgo" class="ghost">Add all</button>
       </details>
     </form>
 
-    <section class="card"><h2>Uczniowie (${G.members.length})</h2>${G.members.length ? G.members.map(studentView).join('') : '<p class="muted">Nikt jeszcze nie dołączył. Wyślij link z góry.</p>'}</section>
+    <section class="card"><h2>Students (${G.members.length})</h2>${studentsHtml()}</section>
 
-    <section class="card"><h2>Zdania (<span id="icount">${G.items.length}</span>)</h2><div id="items">${itemsHtml()}</div></section>`;
+    <section class="card"><h2>Sentences (<span id="icount">${G.items.length}</span>)</h2><div id="items">${itemsHtml()}</div></section>`;
 }
 function itemsHtml() {
   const miss = G.items.filter(it => missingLangs(it).length).length;
-  return (miss ? `<p class="trouble">Bez pełnego tłumaczenia: ${miss}. Uczeń nie zobaczy zdania, dopóki nie ma go w jego języku. ${G.trOff ? esc(TR_OFF) : '<button type="button" class="small ghost" id="fill">Przetłumacz brakujące</button>'}</p>` : '') +
-    (G.items.length ? G.items.map(itemView).join('') : '<p class="muted">Brak zdań. Dodaj pierwsze powyżej.</p>');
+  return (miss ? `<p class="trouble">Missing a translation: ${miss}. A student won’t see a sentence until it’s available in their language. ${G.trOff ? esc(TR_OFF) : '<button type="button" class="small ghost" id="fill">Translate missing</button>'}</p>` : '') +
+    (G.items.length ? G.items.map(itemView).join('') : '<p class="muted">No sentences yet. Add the first one above.</p>');
 }
 function paintItems() {
   const box = document.getElementById('items'); if (!box) return;
   box.innerHTML = itemsHtml(); document.getElementById('icount').textContent = G.items.length; bindItems();
 }
 function itemView(it) {
-  const who = it.student_id ? (G.members.find(m => m.user_id === it.student_id) || {}).nick || 'uczeń' : null;
+  const who = it.student_id ? (G.members.find(m => m.user_id === it.student_id) || {}).nick || 'student' : null;
   return `<div class="item" data-id="${it.id}">${it.photo ? `<img class="thumb" src="${esc(it.photo.src)}" alt="" loading="lazy">` : '<div class="thumb"></div>'}<div class="txt">
       <div class="en">${highlight(it.text, it.keyword)}</div>${Object.entries(it.translations || {}).map(([l, x]) => `<div class="pl"><span class="badge">${esc(langName(l))}</span><span dir="auto">${esc(x)}</span></div>`).join('')}
-      <div>${who ? `<span class="badge">tylko: ${esc(who)}</span>` : ''}${it.audio_url ? '<span class="badge voice">🔊 lektor</span>' : '<span class="badge">🗣 głos telefonu</span>'}</div>
+      <div>${who ? `<span class="badge">only: ${esc(who)}</span>` : ''}${it.audio_url ? '<span class="badge voice">🔊 recorded voice</span>' : '<span class="badge">🗣 phone voice</span>'}</div>
       <div class="ipick hidden"></div></div>
-    <div class="acts">${it.audio_url ? '<button class="small ghost" data-a="play">▶</button>' : '<button class="small ghost" data-a="rec">🎙 Nagraj</button>'}
-      <button class="small ghost" data-a="pic" title="Zmień zdjęcie">🖼</button><button class="small ghost" data-a="del">🗑</button></div></div>`;
+    <div class="acts">${it.audio_url ? '<button class="small ghost" data-a="play">▶</button>' : '<button class="small ghost" data-a="rec">🎙 Record</button>'}
+      <button class="small ghost" data-a="pic" title="Change photo">🖼</button><button class="small ghost" data-a="del" title="Delete">🗑</button></div></div>`;
 }
+/* ===== Statystyki ucznia: progress.state.use (appka liczy tylko naukę ze zdań nauczyciela) =====
+   use.days['RRRR-MM-DD'] i use.total = { s: sekundy, c: obejrzane karty, q: odpowiedzi, ok: dobre } */
+const dayKey = back => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const shortDay = k => new Date(k + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const mins = s => !s ? '0 min' : s < 60 ? '<1 min' : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
+const pct = u => u.q ? Math.round(u.ok / u.q * 100) + '%' : '–';
+const num = x => Number.isFinite(+x) ? Math.max(0, Math.round(+x)) : 0;      // stan zapisuje przeglądarka ucznia: bierzemy tylko liczby
+const useOf = u => ({ s: num(u && u.s), c: num(u && u.c), q: num(u && u.q), ok: num(u && u.ok) });
+function usage(m) {
+  const use = ((G.progress[m.user_id] || {}).state || {}).use || {}, days = use.days || {};
+  const last14 = Array.from({ length: 14 }, (_, i) => ({ k: dayKey(13 - i), ...useOf(days[dayKey(13 - i)]) }));
+  const week = last14.slice(7).reduce((a, d) => ({ s: a.s + d.s, c: a.c + d.c, q: a.q + d.q, ok: a.ok + d.ok, d: a.d + (d.c ? 1 : 0) }), { s: 0, c: 0, q: 0, ok: 0, d: 0 });
+  return { last14, week, total: useOf(use.total), lastDay: Object.keys(days).filter(k => /^\d{4}-\d\d-\d\d$/.test(k) && num(days[k].c)).sort().pop() || null };
+}
+const tile = (v, l, sub) => `<div class="tile"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
 function studentView(m) {
   const p = G.progress[m.user_id], st = (p && p.state) || {}, srs = st.srs || {}, learned = new Set(st.learned || []);
-  const mine = G.items.filter(it => !it.student_id || it.student_id === m.user_id);
-  const seen = mine.filter(it => learned.has('t:' + it.id)), solid = seen.filter(it => (srs['t:' + it.id] || {}).box >= 3);
-  const trouble = seen.filter(it => (srs['t:' + it.id] || {}).lapses > 0).sort((a, b) => srs['t:' + b.id].lapses - srs['t:' + a.id].lapses).slice(0, 5);
-  return `<div class="stud"><div class="row"><b>${esc(m.nick || 'uczeń')}</b><select class="fit" style="width:auto" data-lang="${m.user_id}" title="Język ojczysty ucznia">${langOpts(memberLang(m))}</select><span class="muted fit">ostatnio: ${ago(p && p.updated_at)}</span>
-      <button class="small ghost fit" data-rm="${m.user_id}">Usuń z grupy</button></div>
-    <div class="muted">Zdania widziane: ${seen.length} z ${mine.length} · zapamiętane na dłużej: ${solid.length}</div>
-    <div class="bar"><i style="width:${mine.length ? Math.round(seen.length / mine.length * 100) : 0}%"></i></div>
-    ${trouble.length ? `<div class="trouble">Do powtórki na lekcji: ${trouble.map(it => esc(it.text)).join(' · ')}</div>` : ''}</div>`;
+  const mine = G.items.filter(it => (!it.student_id || it.student_id === m.user_id) && (it.translations || {})[memberLang(m)]);   // tylko to, co uczeń widzi
+  const card = it => srs['t:' + it.id] || {};
+  const seen = mine.filter(it => learned.has('t:' + it.id)), solid = seen.filter(it => card(it).box >= 3);
+  const due = seen.filter(it => card(it).due && card(it).due <= dayKey(0));
+  const trouble = seen.filter(it => card(it).lapses > 0).sort((a, b) => card(b).lapses - card(a).lapses).slice(0, 5);
+  const u = usage(m), max = Math.max(60, ...u.last14.map(d => d.s)), active = u.last14.filter(d => d.c || d.s);
+  const status = !u.lastDay ? (seen.length ? 'No activity recorded yet' : 'Hasn’t started yet') : u.lastDay === dayKey(0) ? '✓ Active today' : u.week.d ? '✓ Active this week' : `⚠ Not active since ${shortDay(u.lastDay)}`;
+  return `<div class="stud"><div class="row"><b>${esc(m.nick || 'student')}</b><select class="fit" style="width:auto" data-lang="${m.user_id}" title="Student’s native language">${langOpts(memberLang(m))}</select>
+      <button class="small ghost fit" data-rm="${m.user_id}">Remove from group</button></div>
+    <div class="muted">${status} · last saved: ${ago(p && p.updated_at)}</div>
+    <h3>Last 7 days</h3>
+    <div class="tiles">${tile(mins(u.week.s), 'time in the app', `${mins(u.total.s)} in total`)}${tile(u.week.c, 'cards scrolled', `${u.total.c} in total`)}${tile(`${u.week.d} of 7`, 'active days')}${tile(pct(u.week), 'correct answers', plural(u.week.q, 'answer'))}</div>
+    <h3>Sentences</h3>
+    <div class="tiles">${tile(solid.length, 'learned', `of ${mine.length}`)}${tile(seen.length - solid.length, 'still learning')}${tile(mine.length - seen.length, 'not seen yet')}${tile(due.length, 'to review today')}</div>
+    ${active.length ? `<h3>Minutes per day, last 14 days</h3>
+    <div class="days">${u.last14.map(d => `<div class="day" tabindex="0" aria-label="${shortDay(d.k)}: ${mins(d.s)}, ${plural(d.c, 'card')}"><i style="height:${d.s ? Math.max(4, Math.round(d.s / max * 100)) : 0}%"></i><span class="tip">${shortDay(d.k)}<br><b>${mins(d.s)}</b> · ${plural(d.c, 'card')}</span></div>`).join('')}</div>
+    <div class="axis"><span>${shortDay(u.last14[0].k)}</span><span>busiest day: ${mins(Math.max(...u.last14.map(d => d.s)))}</span><span>today</span></div>
+    <details><summary>Day by day</summary><table><tr><th>Day</th><th>Time</th><th>Cards</th><th>Answers</th><th>Correct</th></tr>${active.reverse().map(d => `<tr><td>${shortDay(d.k)}</td><td>${mins(d.s)}</td><td>${d.c}</td><td>${d.q}</td><td>${pct(d)}</td></tr>`).join('')}</table></details>` : ''}
+    ${trouble.length ? `<div class="trouble">Worth practising in class: ${trouble.map(it => esc(it.text)).join(' · ')}</div>` : ''}</div>`;
+}
+function studentsHtml() {
+  if (!G.members.length) return '<p class="muted">Nobody has joined yet. Send the link above.</p>';
+  const on = G.members.filter(m => usage(m).week.d).length;
+  return `<p class="muted">Active in the last 7 days: <b>${on} of ${G.members.length}</b>. “Learned” means remembered across several reviews, so the next one is a week or more away. Time counts only while the student is using the app, not when the phone is lying idle.</p>` + G.members.map(studentView).join('');
 }
 function bindGroup(g) {
-  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteLink(g)); toast('Skopiowano link.'); } catch (e) { toast('Zaznacz link i skopiuj ręcznie.'); } };
+  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteLink(g)); toast('Link copied.'); } catch (e) { toast('Select the link and copy it manually.'); } };
   const sh = document.getElementById('share');
-  if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Dołącz do mojej grupy w Scroll:', url: inviteLink(g) }).catch(() => {});
+  if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Join my group in Scroll:', url: inviteLink(g) }).catch(() => {});
   const f = document.getElementById('add');
   let picked = null;
   const pk = bindPicker(document.getElementById('pick'), null, p => { picked = p; });
@@ -379,7 +425,7 @@ function bindGroup(g) {
     const old = {}; trs.querySelectorAll('input').forEach(i => { old[i.dataset.l] = i; });
     trs.innerHTML = '';
     langsFor(f.student.value).forEach(l => {
-      const lab = document.createElement('label'); lab.textContent = 'Tłumaczenie: ' + langName(l);
+      const lab = document.createElement('label'); lab.textContent = 'Translation: ' + langName(l);
       let inp = old[l];
       if (!inp) { inp = document.createElement('input'); inp.maxLength = 300; inp.dir = 'auto'; inp.dataset.l = l; inp.oninput = () => { inp.dataset.mine = inp.value.trim() ? '1' : ''; }; }
       trs.append(lab, inp);
@@ -392,7 +438,7 @@ function bindGroup(g) {
     if (!text) { inputs.forEach(i => { i.value = ''; }); trFor = ''; return; }
     if (!inputs.length) return;
     if (text !== trFor) inputs.forEach(i => { i.value = ''; });            // stare tłumaczenie nie może zostać przy nowym zdaniu
-    info.textContent = 'Tłumaczę… (za pierwszym razem Chrome pobiera język, to może chwilę potrwać)';
+    info.textContent = 'Translating… (the first time, Chrome downloads the language, which can take a moment)';
     const { translations, problem } = await translateText(text, inputs.map(i => i.dataset.l));
     if (seq !== trSeq) return;                                             // w międzyczasie zmieniło się zdanie
     inputs.forEach(i => { if (!i.dataset.mine) i.value = translations[i.dataset.l] || ''; });
@@ -404,15 +450,15 @@ function bindGroup(g) {
   document.getElementById('glang').onchange = async e => {
     const { error } = await sb.from('groups').update({ native_lang: e.target.value }).eq('id', g.id);
     if (error) { toast(error.message); return; }
-    g.native_lang = e.target.value; toast('Język grupy: ' + langName(g.native_lang)); loadGroup();
+    g.native_lang = e.target.value; toast('Group language: ' + langName(g.native_lang)); loadGroup();
   };
   app.querySelectorAll('[data-lang]').forEach(sel => sel.onchange = async () => {
     const { error } = await sb.from('group_members').update({ native_lang: sel.value }).eq('group_id', g.id).eq('user_id', sel.dataset.lang);
     if (error) { toast(error.message); return; }
-    toast('Język ucznia: ' + langName(sel.value)); loadGroup();
+    toast('Student’s language: ' + langName(sel.value)); loadGroup();
   });
   const addOne = async (text, translations, keyword, student, photo) => {
-    if (keyword && !text.toLowerCase().includes(keyword.toLowerCase())) throw new Error(`Słowa kluczowego „${keyword}” nie ma w zdaniu.`);
+    if (keyword && !text.toLowerCase().includes(keyword.toLowerCase())) throw new Error(`The key phrase “${keyword}” is not in the sentence.`);
     const { data, error } = await sb.from('group_items').insert({ group_id: g.id, text, translations, translation: translations[g.native_lang] || null, keyword: keyword || null, student_id: student || null, photo: photo || null }).select().single();
     if (error) throw error;
     G.items.unshift(data);
@@ -424,10 +470,10 @@ function bindGroup(g) {
     try {
       await autoTranslate();                                               // gdy nauczyciel kliknął, zanim przyszło tłumaczenie
       const tr = {}; trs.querySelectorAll('input').forEach(i => { if (i.value.trim()) tr[i.dataset.l] = i.value.trim(); });
-      if (!Object.keys(tr).length) throw new Error('Brakuje tłumaczenia. ' + (info.textContent === INFO ? 'Wpisz je ręcznie.' : info.textContent));
+      if (!Object.keys(tr).length) throw new Error('The translation is missing. ' + (info.textContent === INFO ? 'Please type it yourself.' : info.textContent));
       const it = await addOne(f.text.value.trim(), tr, f.keyword.value.trim(), f.student.value, picked);
       const voiced = await record(it);
-      toast(voiced ? 'Dodano z lektorem 🔊' : 'Dodano.');
+      toast(voiced ? 'Added with recorded voice 🔊' : 'Added.');
       render(); document.querySelector('#add textarea[name=text]').focus();
     } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
   };
@@ -436,7 +482,7 @@ function bindGroup(g) {
     const lines = f.bulk.value.split('\n').map(l => l.trim()).filter(Boolean);
     const bad = lines.findIndex(l => !l.split('|')[0].trim() || (G.trOff && !(l.split('|')[1] || '').trim()));
     if (!lines.length) return;
-    if (bad >= 0) { berr.textContent = `Linia ${bad + 1}: ` + (G.trOff ? 'w tej przeglądarce potrzebne „zdanie | tłumaczenie” (samo tłumaczy Chrome na komputerze).' : 'brakuje zdania.'); return; }
+    if (bad >= 0) { berr.textContent = `Line ${bad + 1}: ` + (G.trOff ? 'this browser needs “sentence | translation” (only Chrome on a computer translates by itself).' : 'the sentence is missing.'); return; }
     let n = 0;
     for (const l of lines) {
       const [text, translation, keyword] = l.split('|').map(x => (x || '').trim());
@@ -444,14 +490,14 @@ function bindGroup(g) {
       try { photo = (await searchPhotos(photoQuery(text, keyword)))[0] || null; } catch (e) {}   // bez zdjęcia też dodajemy
       try { const student = f.student.value;
         const it = await addOne(text, translation ? { [langsFor(student)[0]]: translation } : {}, keyword, student, photo); await record(it); n++; }
-      catch (ex) { berr.textContent = `„${text}”: ${ex.message}`; break; }
+      catch (ex) { berr.textContent = `“${text}”: ${ex.message}`; break; }
     }
-    toast(`Dodano ${n} z ${lines.length}.`);
+    toast(`Added ${n} of ${lines.length}.`);
     if (n) { const e = berr.textContent; render(); document.getElementById('berr').textContent = e; if (G.items.some(it => missingLangs(it).length)) fillMissing(); }
   };
   bindItems();
   app.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
-    if (!confirm('Usunąć ucznia z grupy? Przestanie dostawać nowe zdania.')) return;
+    if (!confirm('Remove this student from the group? They will stop getting new sentences.')) return;
     const { error } = await sb.from('group_members').delete().eq('group_id', g.id).eq('user_id', b.dataset.rm);
     if (error) { toast(error.message); return; }
     loadGroup();
@@ -459,7 +505,7 @@ function bindGroup(g) {
 }
 function bindItems() {
   const fill = document.getElementById('fill');
-  if (fill) fill.onclick = () => { fill.disabled = true; fill.textContent = 'Tłumaczę…'; fillMissing(); };
+  if (fill) fill.onclick = () => { fill.disabled = true; fill.textContent = 'Translating…'; fillMissing(); };
   app.querySelectorAll('.item').forEach(row => {
     const it = G.items.find(x => x.id === row.dataset.id);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
@@ -471,15 +517,15 @@ function bindItems() {
           const ip = bindPicker(box, it.photo, async p => {
             const { error } = await sb.from('group_items').update({ photo: p }).eq('id', it.id);
             if (error) { toast(error.message); return; }
-            it.photo = p; toast(p ? 'Zmieniono zdjęcie 🖼' : 'Bez zdjęcia: appka dobierze neutralne.');
+            it.photo = p; toast(p ? 'Photo changed 🖼' : 'No photo: the app will pick a neutral one.');
             const th = row.querySelector('.thumb'); th.outerHTML = p ? `<img class="thumb" src="${esc(p.src)}" alt="">` : '<div class="thumb"></div>';
           });
           ip.search(box.querySelector('.pq').value);
         }
       }
-      if (b.dataset.a === 'rec') { b.disabled = true; G.ttsOff = false; if (await record(it)) { toast('Nagrano 🔊'); render(); } else b.disabled = false; }
+      if (b.dataset.a === 'rec') { b.disabled = true; G.ttsOff = false; if (await record(it)) { toast('Recorded 🔊'); render(); } else b.disabled = false; }
       if (b.dataset.a === 'del') {
-        if (!confirm('Usunąć to zdanie? Zniknie też z powtórek uczniów.')) return;
+        if (!confirm('Delete this sentence? It will also disappear from students’ reviews.')) return;
         const { error } = await sb.from('group_items').delete().eq('id', it.id);
         if (error) { toast(error.message); return; }
         G.items = G.items.filter(x => x !== it); render();

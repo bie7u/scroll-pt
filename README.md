@@ -122,6 +122,10 @@ tłumaczenia dopisuje panel, kiedy nauczyciel go otworzy; do tego czasu uczeń n
 Menu appki jest po polsku albo angielsku: uczeń z innym językiem niż polski dostaje angielskie.
 Po zmianie `klasa.sql` najpierw uruchom skrypt w Supabase, dopiero potem publikuj stronę.
 
+Statystyki ucznia w panelu (panel jest po angielsku): czas, obejrzane karty, aktywne dni, trafność, zdania nauczone / w nauce /
+niewidziane / do powtórki dziś. Appka zapisuje je w `progress.state.use` i liczy tylko naukę ze zdań z grupy (`track`
+w `index.html`). Czas rośnie, gdy appka jest na ekranie i była dotykana w ostatniej minucie. „Learned” = przegródka 3 lub wyżej.
+
 Kto co widzi (RLS, testy w Postgresie przy dodawaniu): nauczyciel tylko swoje grupy, ich zdania i postęp
 swoich uczniów (odczyt); uczeń zdania swojej grupy i te przypisane do niego; obcy nic. Grupę może założyć
 tylko osoba z tabeli `teachers`. Dołączyć można wyłącznie kodem (funkcja `join_group`).

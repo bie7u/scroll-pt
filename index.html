@@ -1695,11 +1695,28 @@ const KEY = 'scroll-pt-v2';   // v2: nowe działy i posty ze zdaniami (stary pos
 const defaultLang = () => /^pl/i.test(navigator.language || '') ? 'pl' : 'en';
 const fresh = () => ({ step: 0, learned: [], mistakes: {}, saved: [], sound: true, seen: 0,
   xp: 0, combo: 0, bestCombo: 0, streak: 0, lastDay: null, today: null, todayXp: 0, rares: [], boost: 0,
-  follows: [], watched: [], lang: defaultLang(), srs: {}, newLimit: 10, day: {} });
+  follows: [], watched: [], lang: defaultLang(), srs: {}, newLimit: 10, day: {}, use: { days: {}, total: {} } });
 let S = fresh();
 try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 let storageKey = KEY;                           // bez konta: KEY; po zalogowaniu: KEY + ':' + id użytkownika
 const save = () => { S.updatedAt = Date.now(); try { localStorage.setItem(storageKey, JSON.stringify(S)); } catch (e) {} if (cloudUser) cloudSaveSoon(); };
+/* Statystyki dla nauczyciela (nauczyciel.html): tylko nauka ze zdań z grupy, nie prywatny portugalski.
+   S.use.days[dzień] i S.use.total = { s: sekundy, c: obejrzane karty, q: odpowiedzi, ok: dobre }; dni trzymamy 90 */
+function track(k, n) {
+  if (!inClass()) return;
+  const u = S.use, day = localDay(new Date());
+  if (!u.days[day]) { u.days[day] = {}; Object.keys(u.days).sort().slice(0, -90).forEach(d => delete u.days[d]); }
+  u.days[day][k] = (u.days[day][k] || 0) + n; u.total[k] = (u.total[k] || 0) + n;
+}
+/* Czas: liczy się tylko, gdy appka jest na ekranie i ktoś jej dotykał w ostatniej minucie */
+const TICK = 5;
+let lastTouch = Date.now(), unsaved = 0;
+['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || Date.now() - lastTouch > 60000 || !inClass() || !feed.children.length) return;
+  track('s', TICK); unsaved += TICK;
+  if (unsaved >= 30) { unsaved = 0; save(); }
+}, TICK * 1000);
 /* =========================================================
    KONTA UŻYTKOWNIKÓW I ZAPIS W CHMURZE (Supabase)
    Bez wpisanych danych projektu aplikacja działa jak dotąd: zapis tylko w tej przeglądarce.
@@ -1765,7 +1782,7 @@ function continueAsGuest() {
 /* Inne urządzenie mogło zapisać nowszy postęp: sprawdzamy przy powrocie do aplikacji */
 document.addEventListener('visibilitychange', async () => {
   if (!cloudUser) return;
-  if (document.visibilityState === 'hidden') { cloudSaveNow(); return; }
+  if (document.visibilityState === 'hidden') { if (unsaved) { unsaved = 0; save(); } cloudSaveNow(); return; }
   if (CLASS.groups.length) loadClassItems().then(n => {
     if (!n || !inClass()) return;
     toast(ct('newItems')(n));
@@ -1885,11 +1902,11 @@ const CLS_T = {
 };
 const CLS_TXT = {
   pl: { joined: g => `Dołączono do grupy „${g}” 🎓`, nativeQ: 'Twój język ojczysty (na niego tłumaczymy zdania)', nativeGroup: 'taki jak w grupie', joinErr: 'Nie znaleziono grupy z tego linku. Poproś nauczyciela o nowy.',
-        joinInfo: 'Dołączasz do grupy nauczyciela. Załóż konto albo zaloguj się, żeby zdania z lekcji trafiały do Twojego feedu.',
+        joinInfo: 'Dołączasz do grupy nauczyciela. Załóż konto albo zaloguj się, żeby zdania z lekcji trafiały do Twojego feedu. Nauczyciel widzi Twoje postępy i czas nauki tych zdań.',
         emptyT: 'Czekamy na zdania z lekcji', emptyS: 'Twój nauczyciel nie dodał jeszcze zdań. Pojawią się tutaj same, gdy tylko je wpisze.',
         newItems: n => `Nowe zdania od nauczyciela: ${n} 🎓`, course: 'Czego się uczysz', coursePt: '🇵🇹 Portugalski' },
   en: { joined: g => `You joined “${g}” 🎓`, nativeQ: 'Your native language (we translate sentences into it)', nativeGroup: 'same as the group', joinErr: 'Group from this link not found. Ask your teacher for a new one.',
-        joinInfo: 'You are joining your teacher’s group. Sign up or log in so sentences from class land in your feed.',
+        joinInfo: 'You are joining your teacher’s group. Sign up or log in so sentences from class land in your feed. Your teacher can see your progress and the time you spend on them.',
         emptyT: 'Waiting for sentences from class', emptyS: 'Your teacher hasn’t added any sentences yet. They will show up here as soon as they do.',
         newItems: n => `New sentences from your teacher: ${n} 🎓`, course: 'What you’re learning', coursePt: '🇵🇹 Portuguese' },
 };
@@ -2239,6 +2256,7 @@ function postComment(text) {
     const res = checkAnswer(text, c.expected), shown = c.mode === 'cloze' ? c.expected[0] : c.item.pt;
     reply = res.grade === 'easy' ? pick(t('okReply')) : res.grade === 'good' ? t('accentReply')(res.exp)
           : res.grade === 'hard' ? t('typoReply')(res.exp) : t('wrongReply')(shown);
+    track('q', 1); if (res.grade !== 'again') track('ok', 1);
     srsGrade(c.item.id, res.grade, true, c.review);
     const fbEl = sheetEl.querySelector('.feedback');
     if (res.grade !== 'again') {
@@ -3040,7 +3058,7 @@ function renderInner(c) {
 
 function answer(el, c, i) {
   const chosen = c.options[i], ok = chosen === c.item;
-  c.answered = true;
+  c.answered = true; track('q', 1); if (ok) track('ok', 1);
   if (!c.gen) {                                   // ocena do systemu powtórek: poprawność + czas odpowiedzi
     const ms = Date.now() - (c.shownAt || Date.now()) - (c.kind === 'listen' ? 2000 : 0);
     srsGrade(c.item.id, !ok ? 'again' : ms <= 6000 ? 'good' : 'hard', c.kind !== 'pt2pl', c.review);
@@ -3644,7 +3662,7 @@ const io = new IntersectionObserver(entries => {
     if (c.play) setTimeout(() => { if (el._active) c.play(); }, 450);   // filmik startuje sam
     if (c.seen) return;
     c.seen = true; c.shownAt = Date.now();
-    S.seen++; save();
+    S.seen++; track('c', 1); save();
     document.getElementById('progress').style.width = (inClass()
       ? Math.min(100, classItems().filter(it => S.learned.includes(it.id)).length / Math.max(1, classItems().length) * 100)
       : Math.min(100, S.step / PLAN.length * 100)) + '%';
@@ -3710,7 +3728,7 @@ langBtn.onclick = () => {
 
 function doReset() {
   stopSpeech();
-  S = Object.assign(fresh(), { lang: S.lang, sound: S.sound, nick: S.nick }); save();
+  S = Object.assign(fresh(), { lang: S.lang, sound: S.sound, nick: S.nick, use: S.use }); save();
   startFeed(); toast(t('restart'));
 }
 document.getElementById('dayBtn').onclick = openDayPanel;
