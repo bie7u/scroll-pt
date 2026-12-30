@@ -123,8 +123,10 @@ tłumaczenia dopisuje panel, kiedy nauczyciel go otworzy; do tego czasu uczeń n
 Menu appki jest po polsku albo angielsku: uczeń z innym językiem niż polski dostaje angielskie.
 Po zmianie `klasa.sql` najpierw uruchom skrypt w Supabase, dopiero potem publikuj stronę.
 
-Od słowa do zdania: nauczyciel wpisuje słowo po angielsku albo w języku uczniów, a panel pokazuje tłumaczenie i do 5 zdań
-do wyboru. Kliknięcie wypełnia zdanie, tłumaczenie i słowo kluczowe. Słowo tłumaczy Chrome, zdania są z Tatoeby
+Od słowa do zdania: korepetytor nie ma czasu na szukanie, więc na start widzi tylko pole na słowo, gotową kartę (zdanie,
+tłumaczenie, jedno domyślne zdjęcie) i „Add”. Enter szuka, drugi Enter dodaje; nagranie i spóźnione zdjęcie dochodzą w tle.
+Język słowa (angielski albo język uczniów) panel rozpoznaje sam. Reszta jest w „More options”.
+Słowo tłumaczy Chrome, zdania są z Tatoeby
 (`api.tatoeba.org`, za darmo, bez klucza, CC BY 2.0). Autor zapisuje się w `group_items.source` i jest podpisany na karcie
 ucznia; dopóki w bazie nie ma tej kolumny (`klasa.sql`), dodawanie działa, ale bez podpisu.
 

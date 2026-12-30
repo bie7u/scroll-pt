@@ -68,13 +68,15 @@
   .pics .none { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; }
   .thumb { width: 54px; height: 72px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; background: #0e1628; }
   .credit { font-size: 12px; color: var(--muted); }
-  .wres { margin-top: 8px; }
-  .wtr { font-size: 17px; margin-bottom: 6px; }
-  .sug { display: block; width: 100%; text-align: left; background: #0e1628; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
-  .sug:hover, .sug:focus-visible, .sug.on { border-color: var(--accent); }
-  .sug mark { background: transparent; color: var(--hl); }
-  .sug .pl { display: block; color: var(--muted); font-size: 14px; }
-  .wres .credit { margin: 2px 0 8px 4px; } .credit a { color: inherit; }
+  #word { font-size: 20px; padding: 14px; }
+  .wres { margin-top: 8px; min-height: 1.5em; } .wres b { font-size: 17px; }
+  .linkish { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 500; font-size: 14px; text-decoration: underline; }
+  .prev { display: flex; gap: 14px; background: #0e1628; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .prev .ph { width: 96px; height: 128px; flex: 0 0 auto; border-radius: 10px; background: #1f2b45 center / cover no-repeat; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; text-align: center; }
+  .prev .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .prev .en { font-size: 19px; font-weight: 600; } .prev mark { background: transparent; color: var(--hl); }
+  .prev .pl { color: var(--muted); } .prev .credit { margin-top: auto; } .credit a { color: inherit; }
+  .addgo { width: 100%; font-size: 18px; padding: 14px; margin-top: 12px; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2b45; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; max-width: 90vw; z-index: 9; }
 </style>
 </head>
@@ -263,6 +265,14 @@ function formIn(sentence, word) {
   return '';
 }
 const cleanWord = s => s.trim().replace(/[.!?。]+$/, '');
+/* Język słowa rozpoznajemy sami: polskie litery → język uczniów; inaczej angielski, jeśli są z nim zdania */
+async function lookupAuto(raw, l, signal) {
+  if (l === 'en') return { from: 'en', ...await lookupWord(raw, 'en', l, signal) };
+  if (/[^\x00-\x7f’]/.test(raw)) return { from: 'native', ...await lookupWord(raw, 'native', l, signal) };
+  const hits = (await tatoeba(raw, 'eng', TATO[l], signal)).some(x => formIn(x.text, raw));
+  if (!hits) { const r = await lookupWord(raw, 'native', l, signal); if (r.list.length) return { from: 'native', ...r }; }
+  return { from: 'en', ...await lookupWord(raw, 'en', l, signal) };
+}
 /* { word: angielskie słowo, meaning: tłumaczenie, list: [{ text, tr, kw, by, id }] } */
 async function lookupWord(raw, from, l, signal) {
   const native = TATO[l], tr = async (a, b) => { if (G.trOff) return ''; try { return cleanWord(await (await translatorFor(b, a)).translate(raw)); } catch (e) { return ''; } };
@@ -372,14 +382,14 @@ function pickerHtml(q) {
 }
 function bindPicker(box, current, onPick) {
   const grid = box.querySelector('.pics'), inp = box.querySelector('.pq'), cred = box.querySelector('.pcred');
-  let list = [], sel = current || null, lastQ = null, seq = 0;
+  let list = [], sel = current || null, lastQ = null, seq = 0, chosen = false;
   const draw = () => {
     grid.innerHTML = `<button type="button" class="none ${sel ? '' : 'on'}" data-i="-1" title="The app will pick a neutral photo">no<br>photo</button>` +
       list.map((p, i) => `<button type="button" data-i="${i}" class="${sel && sel.src === p.src ? 'on' : ''}" style="background-image:url('${esc(p.src)}')" title="${esc(p.by)}"></button>`).join('');
     cred.textContent = sel ? `📷 ${sel.by} · ${sel.lic}` : '';
-    grid.querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = i < 0 ? null : list[i]; draw(); onPick(sel); });
+    grid.querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = i < 0 ? null : list[i]; chosen = true; draw(); onPick(sel); });
   };
-  const go = async words => {
+  const go = async (words, pickFirst) => {
     const auto = Array.isArray(words), key = auto ? words.join('|') : inp.value.trim();
     if (key === lastQ) return;                         // to samo hasło: nie przerysowujemy siatki (kliknięcie w zdjęcie by przepadło)
     lastQ = key; const my = ++seq; let msg = '';
@@ -390,12 +400,13 @@ function bindPicker(box, current, onPick) {
     catch (e) { msg = e.message; if (my === seq) lastQ = null; }
     if (my !== seq) return;                            // w międzyczasie ruszyło nowsze szukanie
     list = r.list; if (auto && r.q) { inp.value = r.q; lastQ = r.q; if (msg) lastQ = null; }
+    if (pickFirst && !chosen && list.length) { sel = list[0]; onPick(sel); }   // jedno domyślne zdjęcie, bez klikania
     draw(); if (msg) cred.textContent = msg;
   };
   box.querySelector('.pqgo').onclick = () => go();
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
   draw();
-  return { search: words => go(words), touched: () => inp.dataset.touched === '1', reset: () => { seq++; sel = null; list = []; lastQ = null; inp.value = ''; inp.dataset.touched = ''; draw(); } };
+  return { search: (words, pickFirst) => go(words, pickFirst), chosen: () => chosen, touched: () => inp.dataset.touched === '1', reset: () => { seq++; chosen = false; sel = null; list = []; lastQ = null; inp.value = ''; inp.dataset.touched = ''; draw(); } };
 }
 
 /* ===== Widok ===== */
@@ -422,34 +433,35 @@ function render() {
   };
   if (g) bindGroup(g);
 }
+const WORD_HINT = g => `In English${g.native_lang === 'en' ? '' : ' or ' + langName(g.native_lang)}. The sentence, translation and photo appear by themselves.`;
 function groupView(g) {
   const forOpts = `<option value="">whole group</option>` + G.members.map(m => `<option value="${m.user_id}">${esc(m.nick || 'student')}</option>`).join('');
   return `
-    <section class="card"><h2>Invite students</h2>
-      <p class="muted">The student (or a parent) opens the link on a phone, creates an account and gets this group’s sentences right away.</p>
-      <div class="link" id="ilink">${esc(inviteLink(g))}</div>
-      <div class="row" style="margin-top:8px"><button class="small" id="copy">Copy link</button>${navigator.share ? '<button class="small ghost" id="share">Share</button>' : ''}<span class="muted fit">Code: <b>${esc(g.code)}</b></span></div>
-      <label>Group’s native language</label><select id="glang">${langOpts(g.native_lang)}</select>
-    </section>
-
-    <form class="card" id="add"><h2>Add a sentence</h2>
-      <label for="word">Start from a word (optional)</label>
-      <div class="row"><select id="wfrom" class="fit" style="width:auto" aria-label="Language of the word"></select><input id="word" maxlength="60" autocomplete="off" placeholder="e.g. borrow"><button type="button" class="ghost" id="wgo">Find</button></div>
-      <div class="wres" id="wres" aria-live="polite"><span class="muted">You get its translation and example sentences to choose from.</span></div>
-      <label>Sentence in English</label><textarea name="text" maxlength="300" placeholder="I've been meaning to call you." required></textarea>
-      <div id="trs"></div><div class="muted" id="trinfo">The translation appears by itself once you type the sentence. You can correct it.</div>
-      <div class="row"><div><label>Key phrase (optional)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
-        <div><label>For</label><select name="student">${forOpts}</select></div></div>
-      <p class="muted">The app highlights the key phrase and turns it into a fill-the-gap exercise.</p>
-      <label>Background photo (optional)</label><div id="pick">${pickerHtml('')}</div>
-      <p class="muted">Free-licence photos from Wikimedia Commons. For idioms, search for something concrete, e.g. “clock” instead of “ran out of time”.</p>
-      <div class="err"></div><button>Add</button>
+    <form class="card" id="add"><h2>Add a word</h2>
+      <input id="word" maxlength="60" autocomplete="off" autocapitalize="off" aria-label="Word in English or in the students’ language" placeholder="Type a word: borrow, umbrella…">
+      <div class="wres muted" id="wres" aria-live="polite">${esc(WORD_HINT(g))}</div>
+      <div class="prev hidden" id="prev"></div>
+      <details id="more"><summary>More options: your own sentence, photo, one student</summary>
+        <label>Sentence in English</label><textarea name="text" maxlength="300" placeholder="I've been meaning to call you."></textarea>
+        <div id="trs"></div><div class="muted" id="trinfo">The translation appears by itself once you type the sentence. You can correct it.</div>
+        <div class="row"><div><label>Key phrase (highlighted, used in fill-the-gap)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
+          <div><label>For</label><select name="student">${forOpts}</select></div></div>
+        <label>Background photo</label><div id="pick">${pickerHtml('')}</div>
+      </details>
+      <div class="err"></div><button class="addgo" disabled>Add</button>
       <details><summary>Paste several sentences at once</summary>
         <p class="muted">One sentence per line: <b>sentence | translation | key phrase</b>. The sentence alone is enough: an empty translation is filled in for you (e.g. <b>sentence | | key phrase</b>). Photos are picked automatically; you can change them in the list below.</p>
         <textarea name="bulk" style="min-height:120px" placeholder="She ran out of time. | | ran out of"></textarea>
         <div class="err" id="berr"></div><button type="button" id="bulkgo" class="ghost">Add all</button>
       </details>
     </form>
+
+    <details class="card" ${G.members.length ? '' : 'open'}><summary>Invite students and group settings</summary>
+      <p class="muted">The student (or a parent) opens the link on a phone, creates an account and gets this group’s sentences right away.</p>
+      <div class="link" id="ilink">${esc(inviteLink(g))}</div>
+      <div class="row" style="margin-top:8px"><button class="small" id="copy">Copy link</button>${navigator.share ? '<button class="small ghost" id="share">Share</button>' : ''}<span class="muted fit">Code: <b>${esc(g.code)}</b></span></div>
+      <label>Group’s native language</label><select id="glang">${langOpts(g.native_lang)}</select>
+    </details>
 
     <section class="card"><h2>Students (${G.members.length})</h2>${studentsHtml()}</section>
 
@@ -521,8 +533,9 @@ function bindGroup(g) {
   if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Join my group in Scroll:', url: inviteLink(g) }).catch(() => {});
   const f = document.getElementById('add');
   let picked = null;
-  const pk = bindPicker(document.getElementById('pick'), null, p => { picked = p; });
-  const autoSearch = () => { if (!pk.touched() && !picked) { const q = photoWords(f.text.value, f.keyword.value); if (q.length) pk.search(q); } };
+  const pk = bindPicker(document.getElementById('pick'), null, p => { picked = p; paintPrev(); });
+  let photoWait = null;                                                    // trwające szukanie zdjęcia
+  const autoSearch = () => { if (!pk.touched() && !picked) { const q = photoWords(f.text.value, f.keyword.value); if (q.length) photoWait = pk.search(q, true); } };
   f.text.addEventListener('change', autoSearch); f.keyword.addEventListener('change', autoSearch);
   document.querySelector('#pick .pq').addEventListener('input', e => { e.target.dataset.touched = '1'; });
   /* Tłumaczenia przy pisaniu: pole na każdy język; to, co nauczyciel poprawił ręcznie, zostaje */
@@ -549,42 +562,62 @@ function bindGroup(g) {
     const { translations, problem } = await translateText(text, inputs.map(i => i.dataset.l));
     if (seq !== trSeq) return;                                             // w międzyczasie zmieniło się zdanie
     inputs.forEach(i => { if (!i.dataset.mine) i.value = translations[i.dataset.l] || ''; });
-    trFor = text; info.textContent = problem || INFO;
+    trFor = text; info.textContent = problem || INFO; paintPrev();
   };
   drawTrs();
-  /* Słowo → propozycje zdań; kliknięcie wypełnia formularz */
-  const wi = document.getElementById('word'), wf = document.getElementById('wfrom'), wr = document.getElementById('wres');
-  let wAbort = null, wSeq = 0, wTimer = null, source = null;
+  /* Słowo → gotowa karta (zdanie, tłumaczenie, zdjęcie). Enter szuka, drugi Enter dodaje */
+  const wi = document.getElementById('word'), wr = document.getElementById('wres'), pv = document.getElementById('prev'), more = document.getElementById('more'), addBtn = f.querySelector('.addgo');
+  let wAbort = null, wSeq = 0, wTimer = null, source = null, found = null, nth = 0, doneFor = '', busyFor = '', force = null, saving = false;
   const wLang = () => langsFor(f.student.value)[0];
-  const drawFrom = () => { const keep = wf.value === 'native'; wf.innerHTML = `<option value="en">English</option><option value="native">${esc(langName(wLang()))}</option>`; wf.value = keep ? 'native' : 'en'; };
-  drawFrom(); let wLangShown = wLang();
+  let wLangShown = wLang();
+  function paintPrev() {
+    const text = f.text.value.trim(), tr = trs.querySelector('input'), own = source && stillFrom(text, source) ? source : null;
+    addBtn.disabled = saving || !text; pv.classList.toggle('hidden', !text); if (!text) return;
+    pv.innerHTML = `<div class="ph">${picked ? '' : 'photo'}</div><div class="tx"><div class="en">${highlight(text, f.keyword.value.trim())}</div><div class="pl" dir="auto">${esc(tr && tr.value)}</div>
+      ${found && found.list.length > 1 ? '<div><button type="button" class="ghost small" id="another">↻ Another sentence</button></div>' : ''}
+      ${own ? `<div class="credit"><a href="${tatoLink(own)}" target="_blank" rel="noopener">${esc(own.by)} · Tatoeba · CC BY 2.0</a></div>` : ''}</div>`;
+    if (picked) pv.querySelector('.ph').style.backgroundImage = `url("${picked.src}")`;
+    const an = pv.querySelector('#another'); if (an) an.onclick = () => { nth = (nth + 1) % found.list.length; pickSentence(found.list[nth], wLangShown); };
+  }
   const pickSentence = (x, l) => {
     clearTimeout(trTimer); trSeq++;
-    f.text.value = x.text; f.keyword.value = x.kw; source = x;
+    f.text.value = x.text; f.keyword.value = x.kw; source = x; f.querySelector('.err').textContent = '';
     trs.querySelectorAll('input').forEach(i => { i.dataset.mine = ''; i.value = i.dataset.l === l ? x.tr : ''; });
     trFor = x.text; info.textContent = G.trOff ? TR_OFF : INFO;
-    autoTranslate();                                                       // pozostałe języki grupy
-    picked = null; pk.reset(); autoSearch();
+    picked = null; pk.reset(); paintPrev();
+    autoTranslate(); autoSearch();                                         // pozostałe języki grupy i zdjęcie
+  };
+  const clearCard = () => {                                                // tylko podpowiedź; własnego zdania nauczyciela nie ruszamy
+    found = null; doneFor = '';
+    if (source) { clearTimeout(trTimer); trSeq++; source = null; f.text.value = f.keyword.value = ''; trFor = ''; trs.querySelectorAll('input').forEach(i => { i.value = ''; i.dataset.mine = ''; }); picked = null; pk.reset(); }
+    paintPrev();
   };
   const findWord = async () => {
     clearTimeout(wTimer);
     const raw = cleanWord(wi.value), seq = ++wSeq, l = wLang();
-    if (raw.length < 2 && !/[^\x00-\x7f]/.test(raw)) { wr.innerHTML = ''; return; }
-    wr.innerHTML = '<span class="muted">Searching…</span>';
     if (wAbort) wAbort.abort(); wAbort = new AbortController();
-    let r; try { r = await lookupWord(raw, wf.value === 'native' ? l : 'en', l, wAbort.signal); } catch (e) { if (seq === wSeq) wr.innerHTML = `<span class="trouble">${esc(e.message)}</span>`; return; }
+    clearCard(); busyFor = '';
+    if (raw.length < 2 && !/[^\x00-\x7f]/.test(raw)) { wr.textContent = WORD_HINT(g); return; }
+    busyFor = raw; wr.textContent = 'Searching…';
+    let r;
+    try { r = force ? { from: force, ...await lookupWord(raw, force === 'en' ? 'en' : l, l, wAbort.signal) } : await lookupAuto(raw, l, wAbort.signal); }
+    catch (e) { if (seq === wSeq) { busyFor = ''; wr.innerHTML = '<span class="trouble">Example sentences are not available right now. Press Enter to try again.</span>'; } return; }
     if (seq !== wSeq) return;                                              // nauczyciel pisze już coś innego
-    wr.innerHTML = (r.word && r.meaning ? `<div class="wtr"><b>${esc(r.word)}</b> = <span dir="auto">${esc(r.meaning)}</span></div>` : `<div class="muted">No automatic translation of this word${G.trOff ? ' (it works in Chrome on a computer)' : ''}.</div>`) +
-      (r.list.length ? r.list.map((x, i) => `<button type="button" class="sug" data-i="${i}">${highlight(x.text, x.kw)}${x.tr ? `<span class="pl" dir="auto">${esc(x.tr)}</span>` : ''}</button>
-        <div class="credit"><a href="${tatoLink(x)}" target="_blank" rel="noopener">${esc(x.by)} · Tatoeba · CC BY 2.0</a></div>`).join('')
-        : '<div class="muted">No example sentences found. Check the spelling and the language, or type your own sentence below.</div>');
-    wr.querySelectorAll('.sug').forEach(b => b.onclick = () => { wr.querySelectorAll('.sug').forEach(o => o.classList.toggle('on', o === b)); pickSentence(r.list[+b.dataset.i], l); });
+    busyFor = ''; doneFor = raw; found = r; nth = 0;
+    const other = l === 'en' ? '' : ` <button type="button" class="linkish" id="wswap">I meant ${r.from === 'en' ? 'a word in ' + esc(langName(l)) : 'an English word'}</button>`;
+    wr.innerHTML = (r.word && r.meaning && r.list.length ? `<b>${esc(r.word)}</b> = <span dir="auto">${esc(r.meaning)}</span> ·` : r.list.length ? '' : `No example sentence for “${esc(raw)}”. Check the spelling or write your own below. ·`) + other;
+    const sw = wr.querySelector('#wswap'); if (sw) sw.onclick = () => { force = r.from === 'en' ? 'native' : 'en'; findWord(); };
+    if (r.list.length) pickSentence(r.list[0], l); else { more.open = true; }
   };
-  wi.oninput = () => { clearTimeout(wTimer); wSeq++; wTimer = setTimeout(findWord, 800); };
-  wi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); findWord(); } };
-  wf.onchange = findWord; document.getElementById('wgo').onclick = findWord;
+  wi.oninput = () => { clearTimeout(wTimer); wSeq++; busyFor = ''; force = null; clearCard(); wTimer = setTimeout(findWord, 800); };
+  wi.onkeydown = e => {
+    if (e.key !== 'Enter') return; e.preventDefault(); if (e.repeat) return;
+    const raw = cleanWord(wi.value); if (raw && raw === busyFor) return;
+    if (f.text.value.trim() && (!raw || raw === doneFor)) f.requestSubmit(); else if (raw) findWord();
+  };
+  f.addEventListener('input', e => { if (e.target !== wi) paintPrev(); });
   f.text.addEventListener('input', () => { clearTimeout(trTimer); trTimer = setTimeout(autoTranslate, 1200); });
-  f.student.onchange = () => { const was = wLangShown; drawTrs(); drawFrom(); wLangShown = wLang(); autoTranslate(); if (was !== wLangShown && wi.value.trim()) findWord(); };
+  f.student.onchange = () => { const was = wLangShown; drawTrs(); wLangShown = wLang(); autoTranslate(); if (was !== wLangShown && wi.value.trim()) findWord(); };
   document.getElementById('glang').onchange = async e => {
     const { error } = await sb.from('groups').update({ native_lang: e.target.value }).eq('id', g.id);
     if (error) { toast(error.message); return; }
@@ -606,17 +639,27 @@ function bindGroup(g) {
     return data;
   };
   f.onsubmit = async e => {
-    e.preventDefault();
-    const err = f.querySelector('.err'), btn = f.querySelector('button:not([type])'); err.textContent = ''; btn.disabled = true;
+    e.preventDefault(); if (saving) return;
+    const err = f.querySelector('.err'); err.textContent = '';
+    if (!f.text.value.trim()) return;
+    saving = true; addBtn.disabled = true;
     try {
       await autoTranslate();                                               // gdy nauczyciel kliknął, zanim przyszło tłumaczenie
       const tr = {}; trs.querySelectorAll('input').forEach(i => { if (i.value.trim()) tr[i.dataset.l] = i.value.trim(); });
-      if (!Object.keys(tr).length) throw new Error('The translation is missing. ' + (info.textContent === INFO ? 'Please type it yourself.' : info.textContent));
+      if (!Object.keys(tr).length) { more.open = true; throw new Error('The translation is missing. ' + (info.textContent === INFO ? 'Please type it yourself.' : info.textContent)); }
+      const late = !picked && !pk.chosen() ? photoWait : null;
       const it = await addOne(f.text.value.trim(), tr, f.keyword.value.trim(), f.student.value, picked, source && stillFrom(f.text.value, source) ? source : null);
-      const voiced = await record(it);
-      toast(voiced ? 'Added with recorded voice 🔊' : 'Added.');
-      render(); document.querySelector('#add textarea[name=text]').focus();
-    } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+      toast('Added: ' + (cleanWord(wi.value) || it.text));
+      render(); document.getElementById('word').focus({ preventScroll: true });
+      /* Nagranie i spóźnione zdjęcie dochodzą w tle: nauczyciel może już wpisywać następne słowo */
+      const refresh = () => { if (G.gid === g.id) paintItems(); };
+      record(it).then(ok => { if (ok) refresh(); });
+      if (late) late.then(async () => {
+        if (!picked || it.photo) return;
+        const { error } = await sb.from('group_items').update({ photo: picked }).eq('id', it.id);
+        if (!error) { it.photo = picked; refresh(); }
+      });
+    } catch (ex) { err.textContent = ex.message; saving = false; paintPrev(); }
   };
   document.getElementById('bulkgo').onclick = async () => {
     const berr = document.getElementById('berr'); berr.textContent = '';
