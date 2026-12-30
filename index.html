@@ -1936,7 +1936,7 @@ const CLS_TXT = {
 const ct = k => CLS_TXT[S.lang][k];
 /* Zdjęcie wybrane przez nauczyciela: przyjmujemy tylko miniatury z Wikimedia Commons (adres trafia do CSS i linku) */
 function classPhoto(p) {
-  if (!p || typeof p !== 'object' || typeof p.src !== 'string' || !/^https:\/\/upload\.wikimedia\.org\/[^"'()\\\s]+$/.test(p.src)) return null;
+  if (!p || typeof p !== 'object' || typeof p.src !== 'string' || !/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/[^"'()\\\s]+$/.test(p.src)) return null;
   const url = typeof p.url === 'string' && /^https:\/\/commons\.wikimedia\.org\//.test(p.url) ? p.url : 'https://commons.wikimedia.org/';
   return { src: p.src, by: String(p.by || 'Wikimedia Commons').slice(0, 60), lic: String(p.lic || '').slice(0, 30), url };
 }
