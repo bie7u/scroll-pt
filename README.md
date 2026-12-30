@@ -123,6 +123,8 @@ tłumaczenia dopisuje panel, kiedy nauczyciel go otworzy; do tego czasu uczeń n
 Menu appki jest po polsku albo angielsku: uczeń z innym językiem niż polski dostaje angielskie.
 Po zmianie `klasa.sql` najpierw uruchom skrypt w Supabase, dopiero potem publikuj stronę.
 
+Panel ma trzy zakładki: Words (dodawanie i lista dodanych), Invite (link, język grupy, nowa grupa), Statistics (każdy uczeń osobno).
+
 Od słowa do zdania: korepetytor nie ma czasu na szukanie, więc na start widzi tylko pole na słowo, gotową kartę (zdanie,
 tłumaczenie, jedno domyślne zdjęcie) i „Add”. Enter szuka, drugi Enter dodaje; nagranie i spóźnione zdjęcie dochodzą w tle.
 Język słowa (angielski albo język uczniów) panel rozpoznaje sam. Reszta jest w „More options”.
