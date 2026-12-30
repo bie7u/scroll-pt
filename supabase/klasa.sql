@@ -44,6 +44,10 @@ create table if not exists public.group_items (
 alter table public.group_items add column if not exists photo jsonb
   check (photo is null or (jsonb_typeof(photo) = 'object' and length(photo::text) < 2000));
 
+-- Autor zdania wziętego z Tatoeby (CC BY 2.0): {by, id}; puste = zdanie nauczyciela.
+alter table public.group_items add column if not exists source jsonb
+  check (source is null or (jsonb_typeof(source) = 'object' and length(source::text) < 300));
+
 -- Język ojczysty: grupy (domyślny dla nowych uczniów) i ucznia (puste = taki jak grupy). Kod ISO, np. 'it'.
 alter table public.groups        add column if not exists native_lang text not null default 'pl' check (native_lang ~ '^[a-z]{2}$');
 alter table public.group_members add column if not exists native_lang text check (native_lang ~ '^[a-z]{2}$');

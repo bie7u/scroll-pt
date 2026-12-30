@@ -122,6 +122,11 @@ tłumaczenia dopisuje panel, kiedy nauczyciel go otworzy; do tego czasu uczeń n
 Menu appki jest po polsku albo angielsku: uczeń z innym językiem niż polski dostaje angielskie.
 Po zmianie `klasa.sql` najpierw uruchom skrypt w Supabase, dopiero potem publikuj stronę.
 
+Od słowa do zdania: nauczyciel wpisuje słowo po angielsku albo w języku uczniów, a panel pokazuje tłumaczenie i do 5 zdań
+do wyboru. Kliknięcie wypełnia zdanie, tłumaczenie i słowo kluczowe. Słowo tłumaczy Chrome, zdania są z Tatoeby
+(`api.tatoeba.org`, za darmo, bez klucza, CC BY 2.0). Autor zapisuje się w `group_items.source` i jest podpisany na karcie
+ucznia; dopóki w bazie nie ma tej kolumny (`klasa.sql`), dodawanie działa, ale bez podpisu.
+
 Statystyki ucznia w panelu (panel jest po angielsku): czas, obejrzane karty, aktywne dni, trafność, zdania nauczone / w nauce /
 niewidziane / do powtórki dziś. Appka zapisuje je w `progress.state.use` i liczy tylko naukę ze zdań z grupy (`track`
 w `index.html`). Czas rośnie, gdy appka jest na ekranie i była dotykana w ostatniej minucie. „Learned” = przegródka 3 lub wyżej.

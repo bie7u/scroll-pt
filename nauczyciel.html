@@ -68,6 +68,13 @@
   .pics .none { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; }
   .thumb { width: 54px; height: 72px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; background: #0e1628; }
   .credit { font-size: 12px; color: var(--muted); }
+  .wres { margin-top: 8px; }
+  .wtr { font-size: 17px; margin-bottom: 6px; }
+  .sug { display: block; width: 100%; text-align: left; background: #0e1628; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  .sug:hover, .sug:focus-visible, .sug.on { border-color: var(--accent); }
+  .sug mark { background: transparent; color: var(--hl); }
+  .sug .pl { display: block; color: var(--muted); font-size: 14px; }
+  .wres .credit { margin: 2px 0 8px 4px; } .credit a { color: inherit; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2b45; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; max-width: 90vw; z-index: 9; }
 </style>
 </head>
@@ -175,17 +182,18 @@ async function loadGroup() {
    Przy pierwszym użyciu języka Chrome pobiera jego paczkę i wymaga do tego świeżego kliknięcia albo pisania. ===== */
 const TR_OFF = 'Automatic translation works in Chrome on a computer. In this browser, please type the translation yourself.';
 const TRANSLATORS = new Map();
-function translatorFor(l) {
-  if (!TRANSLATORS.has(l)) {
+function translatorFor(l, from = 'en') {
+  const key = from + '>' + l;
+  if (!TRANSLATORS.has(key)) {
     const pr = (async () => {
-      const pair = { sourceLanguage: 'en', targetLanguage: l };
+      const pair = { sourceLanguage: from, targetLanguage: l };
       if (await Translator.availability(pair) === 'unavailable') throw new Error('unavailable');
       return Translator.create(pair);
     })();
-    pr.catch(() => TRANSLATORS.delete(l));                                 // nieudane pobranie: następnym razem próbujemy od nowa
-    TRANSLATORS.set(l, pr);
+    pr.catch(() => TRANSLATORS.delete(key));                                 // nieudane pobranie: następnym razem próbujemy od nowa
+    TRANSLATORS.set(key, pr);
   }
-  return TRANSLATORS.get(l);
+  return TRANSLATORS.get(key);
 }
 /* { translations: {it: '…'}, problem: komunikat albo '' }; jeden nieudany język nie blokuje pozostałych */
 async function translateText(text, langs) {
@@ -219,6 +227,69 @@ async function fillMissing() {
   } finally { filling = false; }
   if (problem) toast(problem);
   if (G.gid === gid) paintItems();
+}
+
+/* ===== Słowo → tłumaczenie i przykładowe zdania. Zdania pisali i tłumaczyli ludzie: Tatoeba (CC BY 2.0, trzeba podać autora),
+   publiczne API bez klucza. Samo słowo tłumaczy Chrome (jak wyżej). ===== */
+const TATO = { pl: 'pol', it: 'ita', es: 'spa', pt: 'por', fr: 'fra', de: 'deu', nl: 'nld', uk: 'ukr', ru: 'rus', cs: 'ces', sk: 'slk', hu: 'hun', ro: 'ron', bg: 'bul', el: 'ell', tr: 'tur', ar: 'ara', he: 'heb', hi: 'hin', bn: 'ben',
+  zh: 'cmn', ja: 'jpn', ko: 'kor', vi: 'vie', th: 'tha', id: 'ind', sv: 'swe', no: 'nob', da: 'dan', fi: 'fin', hr: 'hrv', sr: 'srp', sl: 'slv', lt: 'lit', lv: 'lvs', et: 'est' };
+const TATO_CACHE = new Map();
+async function tatoeba(q, from, to, signal) {
+  q = q.replace(/[^\p{L}\p{M}\p{N}'’ ]+/gu, ' ').replace(/\s+/g, ' ').trim(); if (!q) return [];
+  if (q.includes(' ')) q = `"${q}"`;                                       // wyrażenie: słowa obok siebie
+  const u = 'https://api.tatoeba.org/v1/sentences?' + new URLSearchParams({ lang: from, q, sort: 'relevance', limit: 50, ...(to ? { 'trans:lang': to } : {}) });
+  if (!TATO_CACHE.has(u)) {
+    const r = await fetch(u, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    TATO_CACHE.set(u, (await r.json()).data || []);
+  }
+  return TATO_CACHE.get(u).filter(x => !x.is_unapproved);
+}
+/* Rdzeń angielskiego słowa: borrowed / borrowing / borrows → borrow (przybliżenie wystarcza do podświetlenia) */
+const IRREG = Object.fromEntries('be:am,is,are,was,were,been,being have:has,had do:does,did,done go:goes,went,gone run:ran get:got,gotten make:made take:took,taken come:came see:saw,seen give:gave,given find:found think:thought tell:told feel:felt leave:left keep:kept bring:brought buy:bought catch:caught teach:taught fall:fell,fallen break:broke,broken speak:spoke,spoken write:wrote,written drive:drove,driven eat:ate,eaten hold:held lose:lost meet:met pay:paid say:said sell:sold send:sent sit:sat sleep:slept spend:spent stand:stood understand:understood wear:wore,worn win:won grow:grew,grown know:knew,known throw:threw,thrown forget:forgot,forgotten choose:chose,chosen begin:began,begun drink:drank,drunk swim:swam,swum sing:sang,sung build:built child:children person:people man:men woman:women foot:feet tooth:teeth'
+  .split(' ').flatMap(x => { const [b, f] = x.split(':'); return f.split(',').map(y => [y, b]); }));
+function stem(w) {
+  w = w.toLowerCase().replace(/’/g, "'"); if (Object.hasOwn(IRREG, w)) w = IRREG[w];
+  const x = w.replace(/'s$/, '').replace(/(ies|ied)$/, 'y').replace(/(ing|ed|es|s)$/, (m, _, i) => i >= 3 && !(m === 's' && w[i - 1] === 's') ? '' : m);
+  return x.replace(/([bdgklmnprt])\1$/, '$1').replace(/e$/, '').replace(/y$/, 'i');
+}
+/* Fragment zdania, który odpowiada słowu (w formie użytej w zdaniu: „ran out of”), albo '' */
+function formIn(sentence, word) {
+  const tok = s => [...s.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)], a = tok(sentence), b = tok(word).map(m => stem(m[0]));
+  if (!b.length) return '';
+  for (let i = 0; i + b.length <= a.length; i++) if (b.every((x, k) => stem(a[i + k][0]) === x)) {
+    const end = a[i + b.length - 1]; return sentence.slice(a[i].index, end.index + end[0].length);
+  }
+  return '';
+}
+const cleanWord = s => s.trim().replace(/[.!?。]+$/, '');
+/* { word: angielskie słowo, meaning: tłumaczenie, list: [{ text, tr, kw, by, id }] } */
+async function lookupWord(raw, from, l, signal) {
+  const native = TATO[l], tr = async (a, b) => { if (G.trOff) return ''; try { return cleanWord(await (await translatorFor(b, a)).translate(raw)); } catch (e) { return ''; } };
+  const same = l === 'en';
+  const translated = same ? '' : from === 'en' ? await tr('en', l) : (await tr(l, 'en')).replace(/^(to|an?|the) (?=.)/i, '');
+  const word = from === 'en' ? raw : translated, seen = new Set(), list = [];
+  const add = (text, trans, by, id) => {
+    const key = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), kw = word ? formIn(text, word) : '';
+    if (seen.has(key) || text.length > 300 || (from === 'en' && !kw) || kw.length > 80) return;
+    seen.add(key); list.push({ text, tr: (trans || '').slice(0, 300), kw, by: by || 'Tatoeba', id });
+  };
+  const best = x => (x.translations || []).filter(y => !y.is_unapproved).sort((a, b) => b.is_direct - a.is_direct)[0];
+  /* Pytamy po kolei: równoległe zapytania Tatoeba wyraźnie spowalnia */
+  let failed = 0, asked = 0;
+  const ask = async (...a) => { asked++; try { return await tatoeba(...a, signal); } catch (e) { failed++; return []; } };
+  if (from !== 'en') (await ask(raw, native, 'eng')).forEach(x => { const y = best(x); if (y) add(y.text, x.text, y.owner, y.id); });
+  if (word && list.filter(x => x.kw).length < 5) (await ask(word, 'eng', same ? '' : native)).forEach(x => { const y = best(x); if (y || same) add(x.text, y && y.text, x.owner, x.id); });
+  if (word && !same && list.length < 3) (await ask(word, 'eng', '')).forEach(x => add(x.text, '', x.owner, x.id));   // bez gotowego tłumaczenia: po wybraniu przetłumaczy Chrome
+  if (!list.length && failed === asked && asked) throw new Error('Example sentences are not available right now. Try again in a moment.');
+  const rank = x => { const n = x.text.split(/\s+/).length; return (x.kw ? 0 : 4) + (n >= 5 && n <= 12 ? 0 : 3) + (x.tr || same ? 0 : 2) + (/\b(Tom|Mary|Sami|Layla|Ziri|Yanni)\b/.test(x.text) ? 1 : 0); };
+  return { word, meaning: from === 'en' ? translated : raw, list: list.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 5).map(x => x[2]) };
+}
+const tatoLink = x => `https://tatoeba.org/en/sentences/show/${x.id}`;
+/* Czy to nadal zdanie z Tatoeby (może lekko poprawione), czy nauczyciel napisał już własne */
+function stillFrom(text, src) {
+  const w = s => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], a = new Set(w(text)), b = w(src.text);
+  return b.filter(x => a.has(x)).length * 2 >= b.length;
 }
 
 /* ===== Lektor: nagranie zdania w Edge Function (klucz ElevenLabs jest tylko na serwerze) ===== */
@@ -329,6 +400,9 @@ function groupView(g) {
     </section>
 
     <form class="card" id="add"><h2>Add a sentence</h2>
+      <label for="word">Start from a word (optional)</label>
+      <div class="row"><select id="wfrom" class="fit" style="width:auto" aria-label="Language of the word"></select><input id="word" maxlength="60" autocomplete="off" placeholder="e.g. borrow"><button type="button" class="ghost" id="wgo">Find</button></div>
+      <div class="wres" id="wres" aria-live="polite"><span class="muted">You get its translation and example sentences to choose from.</span></div>
       <label>Sentence in English</label><textarea name="text" maxlength="300" placeholder="I've been meaning to call you." required></textarea>
       <div id="trs"></div><div class="muted" id="trinfo">The translation appears by itself once you type the sentence. You can correct it.</div>
       <div class="row"><div><label>Key phrase (optional)</label><input name="keyword" maxlength="80" placeholder="meaning to"></div>
@@ -445,8 +519,39 @@ function bindGroup(g) {
     trFor = text; info.textContent = problem || INFO;
   };
   drawTrs();
+  /* Słowo → propozycje zdań; kliknięcie wypełnia formularz */
+  const wi = document.getElementById('word'), wf = document.getElementById('wfrom'), wr = document.getElementById('wres');
+  let wAbort = null, wSeq = 0, wTimer = null, source = null;
+  const wLang = () => langsFor(f.student.value)[0];
+  const drawFrom = () => { const keep = wf.value === 'native'; wf.innerHTML = `<option value="en">English</option><option value="native">${esc(langName(wLang()))}</option>`; wf.value = keep ? 'native' : 'en'; };
+  drawFrom(); let wLangShown = wLang();
+  const pickSentence = (x, l) => {
+    clearTimeout(trTimer); trSeq++;
+    f.text.value = x.text; f.keyword.value = x.kw; source = x;
+    trs.querySelectorAll('input').forEach(i => { i.dataset.mine = ''; i.value = i.dataset.l === l ? x.tr : ''; });
+    trFor = x.text; info.textContent = G.trOff ? TR_OFF : INFO;
+    autoTranslate();                                                       // pozostałe języki grupy
+    picked = null; pk.reset(); autoSearch();
+  };
+  const findWord = async () => {
+    clearTimeout(wTimer);
+    const raw = cleanWord(wi.value), seq = ++wSeq, l = wLang();
+    if (raw.length < 2 && !/[^\x00-\x7f]/.test(raw)) { wr.innerHTML = ''; return; }
+    wr.innerHTML = '<span class="muted">Searching…</span>';
+    if (wAbort) wAbort.abort(); wAbort = new AbortController();
+    let r; try { r = await lookupWord(raw, wf.value === 'native' ? l : 'en', l, wAbort.signal); } catch (e) { if (seq === wSeq) wr.innerHTML = `<span class="trouble">${esc(e.message)}</span>`; return; }
+    if (seq !== wSeq) return;                                              // nauczyciel pisze już coś innego
+    wr.innerHTML = (r.word && r.meaning ? `<div class="wtr"><b>${esc(r.word)}</b> = <span dir="auto">${esc(r.meaning)}</span></div>` : `<div class="muted">No automatic translation of this word${G.trOff ? ' (it works in Chrome on a computer)' : ''}.</div>`) +
+      (r.list.length ? r.list.map((x, i) => `<button type="button" class="sug" data-i="${i}">${highlight(x.text, x.kw)}${x.tr ? `<span class="pl" dir="auto">${esc(x.tr)}</span>` : ''}</button>
+        <div class="credit"><a href="${tatoLink(x)}" target="_blank" rel="noopener">${esc(x.by)} · Tatoeba · CC BY 2.0</a></div>`).join('')
+        : '<div class="muted">No example sentences found. Check the spelling and the language, or type your own sentence below.</div>');
+    wr.querySelectorAll('.sug').forEach(b => b.onclick = () => { wr.querySelectorAll('.sug').forEach(o => o.classList.toggle('on', o === b)); pickSentence(r.list[+b.dataset.i], l); });
+  };
+  wi.oninput = () => { clearTimeout(wTimer); wSeq++; wTimer = setTimeout(findWord, 800); };
+  wi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); findWord(); } };
+  wf.onchange = findWord; document.getElementById('wgo').onclick = findWord;
   f.text.addEventListener('input', () => { clearTimeout(trTimer); trTimer = setTimeout(autoTranslate, 1200); });
-  f.student.onchange = () => { drawTrs(); autoTranslate(); };
+  f.student.onchange = () => { const was = wLangShown; drawTrs(); drawFrom(); wLangShown = wLang(); autoTranslate(); if (was !== wLangShown && wi.value.trim()) findWord(); };
   document.getElementById('glang').onchange = async e => {
     const { error } = await sb.from('groups').update({ native_lang: e.target.value }).eq('id', g.id);
     if (error) { toast(error.message); return; }
@@ -457,9 +562,12 @@ function bindGroup(g) {
     if (error) { toast(error.message); return; }
     toast('Student’s language: ' + langName(sel.value)); loadGroup();
   });
-  const addOne = async (text, translations, keyword, student, photo) => {
+  const addOne = async (text, translations, keyword, student, photo, src) => {
     if (keyword && !text.toLowerCase().includes(keyword.toLowerCase())) throw new Error(`The key phrase “${keyword}” is not in the sentence.`);
-    const { data, error } = await sb.from('group_items').insert({ group_id: g.id, text, translations, translation: translations[g.native_lang] || null, keyword: keyword || null, student_id: student || null, photo: photo || null }).select().single();
+    const row = { group_id: g.id, text, translations, translation: translations[g.native_lang] || null, keyword: keyword || null, student_id: student || null, photo: photo || null };
+    const insert = r => sb.from('group_items').insert(r).select().single();
+    let { data, error } = await insert(src ? { ...row, source: { by: src.by.slice(0, 60), id: src.id } } : row);
+    if (error && src && error.code === 'PGRST204') ({ data, error } = await insert(row));   // baza bez kolumny source (klasa.sql jeszcze nieuruchomiony)
     if (error) throw error;
     G.items.unshift(data);
     return data;
@@ -471,7 +579,7 @@ function bindGroup(g) {
       await autoTranslate();                                               // gdy nauczyciel kliknął, zanim przyszło tłumaczenie
       const tr = {}; trs.querySelectorAll('input').forEach(i => { if (i.value.trim()) tr[i.dataset.l] = i.value.trim(); });
       if (!Object.keys(tr).length) throw new Error('The translation is missing. ' + (info.textContent === INFO ? 'Please type it yourself.' : info.textContent));
-      const it = await addOne(f.text.value.trim(), tr, f.keyword.value.trim(), f.student.value, picked);
+      const it = await addOne(f.text.value.trim(), tr, f.keyword.value.trim(), f.student.value, picked, source && stillFrom(f.text.value, source) ? source : null);
       const voiced = await record(it);
       toast(voiced ? 'Added with recorded voice 🔊' : 'Added.');
       render(); document.querySelector('#add textarea[name=text]').focus();

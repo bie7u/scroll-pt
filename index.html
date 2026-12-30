@@ -394,6 +394,7 @@
   .card.real .shade { pointer-events: none;
     background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent 22%, transparent 55%, rgba(0,0,0,.75)); }
   .card.real .vprog { z-index: 2; }
+  .sentby { font-size: 11px; color: rgba(255,255,255,.7); text-decoration: none; }
   .card.real .credit { top: calc(66px + env(safe-area-inset-top)); }
   .card.real .unmute { top: calc(90px + env(safe-area-inset-top)); }
   .subs { position: absolute; left: 16px; right: 80px; bottom: calc(150px + env(safe-area-inset-bottom)); width: auto;
@@ -1939,11 +1940,15 @@ function classPhoto(p) {
   const url = typeof p.url === 'string' && /^https:\/\/commons\.wikimedia\.org\//.test(p.url) ? p.url : 'https://commons.wikimedia.org/';
   return { src: p.src, by: String(p.by || 'Wikimedia Commons').slice(0, 60), lic: String(p.lic || '').slice(0, 30), url };
 }
+/* Autor zdania z Tatoeby (licencja CC BY wymaga podpisu) */
+function classSource(s) {
+  return s && typeof s === 'object' && Number.isInteger(s.id) ? { by: String(s.by || 'Tatoeba').slice(0, 60), id: s.id } : null;
+}
 function classItemFrom(row, accent) {
   const mean = (row.translations || {})[CLASS.lang] || row.translation;
   const id = 't:' + row.id;
   const it = BY_ID[id] || { id, unit: CLASS_UNIT, cls: true, say: '' };
-  Object.assign(it, { pt: row.text, pl: mean, en: mean, ex: [row.text, mean, mean, row.keyword || undefined], audio: row.audio_url || null, photo: classPhoto(row.photo), accent, at: row.created_at });
+  Object.assign(it, { pt: row.text, pl: mean, en: mean, ex: [row.text, mean, mean, row.keyword || undefined], audio: row.audio_url || null, photo: classPhoto(row.photo), src: classSource(row.source), accent, at: row.created_at });
   CLASS_AUDIO.set(row.text.replace(/…/g, '').trim(), { url: it.audio, lang: accent });
   return it;
 }
@@ -1951,7 +1956,7 @@ function classItemFrom(row, accent) {
 async function loadClassItems() {
   if (!sb || !CLASS.groups.length) return 0;
   const ids = CLASS.groups.map(g => g.id), accent = Object.fromEntries(CLASS.groups.map(g => [g.id, g.accent]));
-  const { data, error } = await sb.from('group_items').select('id, group_id, text, keyword, translations, audio_url, photo, created_at').in('group_id', ids).order('created_at');
+  const { data, error } = await sb.from('group_items').select('*').in('group_id', ids).order('created_at');
   if (error) throw error;
   const before = new Set(classItems().map(it => it.id));
   const ready = (data || []).filter(r => (r.translations || {})[CLASS.lang]);   // bez tłumaczenia na język ucznia zdanie czeka (dopisze je panel nauczyciela)
@@ -2987,7 +2992,7 @@ function renderInner(c) {
     const it = c.item, note = noteOf(it);
     el.innerHTML = `<div>
         <div class="tag">${t('newWord')} · ${esc(titleOf(unit))}</div>
-        ${it.cls ? `<h2 class="sent">${highlight(it.pt, it.ex[3])}</h2>` : `<h1 class="pt">${esc(it.pt)}</h1>`}
+        ${it.cls ? `<h2 class="sent">${highlight(it.pt, it.ex[3])}</h2>${it.src ? `<a class="sentby" href="https://tatoeba.org/en/sentences/show/${it.src.id}" target="_blank" rel="noopener">${esc(it.src.by)} · Tatoeba · CC BY 2.0</a>` : ''}` : `<h1 class="pt">${esc(it.pt)}</h1>`}
         ${it.say ? `<div class="say">${t('say')}: <b>[${esc(sayOf(it))}]</b></div>` : ''}
         <div class="pl ${c.revealed ? 'shown' : ''}">${esc(tr(it))}</div>
         <div class="reveal-hint" style="${c.revealed ? 'visibility:hidden' : ''}">${t('tapReveal')}</div>
