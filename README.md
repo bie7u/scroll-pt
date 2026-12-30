@@ -126,6 +126,8 @@ Po zmianie `klasa.sql` najpierw uruchom skrypt w Supabase, dopiero potem publiku
 Od słowa do zdania: korepetytor nie ma czasu na szukanie, więc na start widzi tylko pole na słowo, gotową kartę (zdanie,
 tłumaczenie, jedno domyślne zdjęcie) i „Add”. Enter szuka, drugi Enter dodaje; nagranie i spóźnione zdjęcie dochodzą w tle.
 Język słowa (angielski albo język uczniów) panel rozpoznaje sam. Reszta jest w „More options”.
+„Many words”: lista słówek (po jednym w wierszu, do 40 naraz) → panel dobiera zdanie do każdego → „Add all”. Nieznalezione
+zostają w polu. Wiersz `zdanie | tłumaczenie | słowo` dodaje własne zdanie.
 Słowo tłumaczy Chrome, zdania są z Tatoeby
 (`api.tatoeba.org`, za darmo, bez klucza, CC BY 2.0). Autor zapisuje się w `group_items.source` i jest podpisany na karcie
 ucznia; dopóki w bazie nie ma tej kolumny (`klasa.sql`), dodawanie działa, ale bez podpisu.
