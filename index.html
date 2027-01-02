@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#0e0f13">
 <!-- aplikacja do nauki: przeglądarka nie może sama tłumaczyć portugalskich tekstów -->
 <meta name="google" content="notranslate">
-<title>Scroll PT</title>
+<title>Scrollekcja</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Scroll PT">
+<meta name="apple-mobile-web-app-title" content="Scrollekcja">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
 <style>
   :root {
@@ -410,7 +410,7 @@
 <body>
 <div id="progress"></div>
 <div id="top">
-  <span id="unitLabel">🇵🇹 Scroll PT</span>
+  <span id="unitLabel">Scrollekcja</span>
   <span class="stat" id="streak" title="Streak">🔥 <span id="streakN">0</span></span>
   <span class="stat" id="xpStat" title="XP">
     <svg class="ring" viewBox="0 0 24 24"><circle class="bg" cx="12" cy="12" r="9"/><circle class="fg" id="goalRing" cx="12" cy="12" r="9" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg>
@@ -1288,7 +1288,7 @@ const SCENE_VOICES = { A: 'rodrigo', B: 'telma' };       // scenki-filmiki: dwie
 const CALL_AUDIO = new Set('claudia-a18hsd,claudia-a21jlp9,claudia-a3or3bq,claudia-a44ytms,claudia-a46j3cl,claudia-a4p5rcq,claudia-a5bwu8e,claudia-a896ih8,claudia-a8o9gnf,claudia-a8rtbhu,claudia-a90pifz,claudia-aak8jmx,claudia-abzdwdw,claudia-acf027q,claudia-ad1b5i2,claudia-afevwhl,claudia-agno191,claudia-ahrrxp8,claudia-aihqls,claudia-aiqhx8a,claudia-aj6w91s,claudia-ajhle2o,claudia-ajxhwyx,claudia-amgl1fs,claudia-anwewq8,claudia-aqiljg0,claudia-arcn8x2,claudia-aw5vvp6,claudia-axf6tfw,claudia-axibuqe,claudia-axijuzk,claudia-ayd9lsz,paulo-a12501w,paulo-a12veo6,paulo-a1j8fc,paulo-a1lay44,paulo-a1lt1fl,paulo-a403kt3,paulo-a55cz9x,paulo-a67lnm5,paulo-a69f105,paulo-a69gr4y,paulo-a6bldbo,paulo-a74sqp8,paulo-a7om701,paulo-a7szfy3,paulo-a8ejzji,paulo-a8xr916,paulo-a9f3jkg,paulo-a9zr96t,paulo-abf380t,paulo-abt0q8z,paulo-acrh2ii,paulo-ad1b5f3,paulo-adsbnps,paulo-ae8aekd,paulo-aengcop,paulo-aeuy17j,paulo-afcl1ky,paulo-afhhvdq,paulo-afw4fkl,paulo-ahov78n,paulo-ain4xxz,paulo-al8ag01,paulo-ale0ou2,paulo-alf8q0r,paulo-alok50d,paulo-amtcxym,paulo-amx6les,paulo-aqveo4c,paulo-arv3fgj,paulo-as7g2bp,paulo-asaaf15,paulo-asp3nl7,paulo-avvybjj,paulo-awcru69,paulo-awu3o0n,paulo-awu3o14,paulo-ax2f04q,paulo-ax95prc,paulo-ayej475,paulo-ayhgp2r,paulo-ayv68e0,paulo-az038xh,paulo-azc8b43,paulo-azcieqp,rodrigo-a18hsd,rodrigo-a42sh6m,rodrigo-a46j3cl,rodrigo-a4ueqza,rodrigo-a5dbjge,rodrigo-a5knzgo,rodrigo-a5xzwwe,rodrigo-a605aj9,rodrigo-a6eesy,rodrigo-a6l7fge,rodrigo-a7a1ls5,rodrigo-a7xnwlx,rodrigo-a81snyw,rodrigo-a8mt04,rodrigo-a8o9gnf,rodrigo-a9frb8c,rodrigo-aa7076f,rodrigo-aaj1d0,rodrigo-aal6lyq,rodrigo-acgfo3h,rodrigo-aczilws,rodrigo-ad1b5i2,rodrigo-addr4g8,rodrigo-advmhhh,rodrigo-ae2q68m,rodrigo-ahhi54,rodrigo-ahrrxp8,rodrigo-aje3c0i,rodrigo-ajhle2o,rodrigo-ajt8pc4,rodrigo-al3sraq,rodrigo-am7rdug,rodrigo-anbrpto,rodrigo-aofj7r5,rodrigo-aotaudr,rodrigo-ap41zvt,rodrigo-aqpjbt,rodrigo-arcn8x2,rodrigo-arov8mm,rodrigo-at8xcz7,rodrigo-atkk1cf,rodrigo-au3sv55,rodrigo-audcj1d,rodrigo-auv8j9f,rodrigo-awcru69,rodrigo-awu3o1h,rodrigo-axf6tfw,rodrigo-axkksnp,rodrigo-axm4kpp,rodrigo-ayehat8,rodrigo-aylg30g,telma-a10h7da,telma-a1chr30,telma-a46j3cl,telma-a4naj1g,telma-a4z48fb,telma-a5vnnq3,telma-a6fw1hc,telma-a8jk9mw,telma-a8o9gnf,telma-a9f5mrp,telma-a9ouz2v,telma-a9rerze,telma-aa147ul,telma-aaiu1uc,telma-abvjqpa,telma-ad1b5i2,telma-af7oplf,telma-afmwle8,telma-agwexz1,telma-ahrrxp8,telma-ak4hxxe,telma-al8ag0e,telma-amh29d2,telma-amjp29d,telma-amz8w11,telma-aotaudr,telma-arcn8x2,telma-as7dw2r,telma-awojmsp,telma-ax2f04q,telma-axf6tfw,telma-axhia7i'.split(','));
 
 const AUTHORS = {
-  app:   { h: 'scroll.pt', av: '🇵🇹', c: '#0a8f5a' },
+  app:   { h: 'scrollekcja', av: '🎓', c: '#0a8f5a' },
   ines:  { h: 'ines.lisboa', av: '👩🏻', c: '#e5487a' },
   rui:   { h: 'professor.rui', av: '👨🏽‍🏫', c: '#3a7bd5' },
   tiago: { h: 'tiago.no.porto', av: '🧔🏻', c: '#e08a1e' },
@@ -1440,9 +1440,9 @@ const T = {
     noVoice: v => `Brak głosu pt-PT, czyta głos ${v}`, noTTS: 'Ta przeglądarka nie umie czytać na głos',
     langSet: 'Tłumaczenia: polski 🇵🇱', start: '🇵🇹 Portugalski od zera',
     unmute: '🔇 dotknij, żeby włączyć dźwięk', sample: 'przykład · głos syntetyczny',
-    authSub: 'Zaloguj się, żeby postęp zapisywał się na koncie i działał na każdym urządzeniu.',
+    authSub: 'Zdania z Twoich lekcji, do powtarzania w telefonie. Żeby dołączyć do grupy, otwórz link od nauczyciela.',
     login: 'Logowanie', signup: 'Nowe konto', nick: 'Twój nick (widoczny w komentarzach)', password: 'Hasło (min. 6 znaków)',
-    loginBtn: 'Zaloguj się', signupBtn: 'Załóż konto', guest: 'Kontynuuj bez konta (postęp tylko na tym telefonie)',
+    loginBtn: 'Zaloguj się', signupBtn: 'Załóż konto', guest: '👀 Zobacz demo bez konta', teacher: '🎓 Jestem nauczycielem',
     errLogin: 'Zły e-mail lub hasło.', errExists: 'Konto z tym e-mailem już istnieje. Zaloguj się.', errPass: 'Hasło musi mieć co najmniej 6 znaków.',
     errEmail: 'Wpisz poprawny adres e-mail.', errConfirm: 'Najpierw potwierdź adres e-mail (link w skrzynce).', errRate: 'Za dużo prób. Spróbuj za chwilę.',
     errGeneric: 'Coś poszło nie tak. Spróbuj ponownie.', checkMail: 'Konto założone! Potwierdź adres linkiem z maila, a potem się zaloguj.',
@@ -1465,13 +1465,13 @@ const T = {
     callTooShort: s => `Mikrofon złapał coś krótkiego, ale nie rozpoznał słów. Powiedz pełniej, np. „${s}”`,
     callPickNote: 'W Portugalii telefon odbiera się słowem „Estou?” (dosłownie „jestem?”) albo „Sim?”.',
     capCall: n => `📞 ${n} dzwoni pogadać. Odbierzesz?`,
-    voiceFiles: 'Lektor: nagrania, portugalski z Portugalii 🇵🇹',
+    voiceFiles: 'Lektor: angielski 🔊',
     voiceTest: 'Test głosu', voiceInfo: v => `Głos lektora: ${v}`, noVoicesAtAll: 'Telefon nie zgłasza żadnych głosów.',
     ttsFail: 'Telefon nie odtworzył głosu. Sprawdź głośność i czy nie jest włączony tryb cichy.',
     ttsNoPt: 'Brak portugalskiego głosu w telefonie. iPhone: Ustawienia → Dostępność → Treść mówiona → Głosy → Portugalski (Portugalia). Android: Ustawienia → Zamiana tekstu na mowę → zainstaluj portugalski.',
-    installTag: 'Aplikacja', installTitle: 'Scroll PT na ekranie telefonu', installBtn: '📲 Zainstaluj', installHow: '📲 Jak dodać?',
+    installTag: 'Aplikacja', installTitle: 'Scrollekcja na ekranie telefonu', installBtn: '📲 Zainstaluj', installHow: '📲 Jak dodać?',
     installWhy: ['Otwiera się jednym dotknięciem, na pełnym ekranie, bez paska przeglądarki.', 'Działa też bez internetu: w metrze, w samolocie.'],
-    installPanel: 'Zainstaluj aplikację', installed: 'Zainstalowane! Szukaj ikony Scroll PT na ekranie 📲',
+    installPanel: 'Zainstaluj aplikację', installed: 'Zainstalowane! Szukaj ikony Scrollekcja na ekranie 📲',
     iosSteps: ['Otwórz tę stronę w <b>Safari</b>.', 'Dotknij <b>Udostępnij</b> {share}. Nie widać go? Najpierw dotknij <b>⋯</b>.', 'Przewiń listę w dół i wybierz <b>Do ekranu początkowego</b>.', 'Dotknij <b>Dodaj</b>. Ikona pojawi się na ekranie.'],
     pcSteps: ['Otwórz tę stronę w <b>Chrome</b> albo <b>Edge</b>.', 'Kliknij ikonę instalacji <b>⊕</b> po prawej stronie paska adresu.', 'Potwierdź <b>Zainstaluj</b>.'],
     guideTitle: 'Jak zainstalować aplikację', guideSub: 'Zajmie pół minuty. Bez sklepu z aplikacjami i za darmo.', guideNow: '📲 Zainstaluj teraz', guideOr: 'albo ręcznie:', guidePc: 'Komputer',
@@ -1531,9 +1531,9 @@ const T = {
     noVoice: v => `No pt-PT voice found, using ${v}`, noTTS: 'This browser can’t read aloud',
     langSet: 'Translations: English 🇬🇧', start: '🇵🇹 Portuguese from zero',
     unmute: '🔇 tap for sound', sample: 'sample · synthetic voice',
-    authSub: 'Log in to save your progress to your account and use it on any device.',
+    authSub: 'Sentences from your lessons, to review on your phone. To join a group, open the link from your teacher.',
     login: 'Log in', signup: 'New account', nick: 'Your nickname (shown in comments)', password: 'Password (min. 6 characters)',
-    loginBtn: 'Log in', signupBtn: 'Create account', guest: 'Continue without an account (progress stays on this phone)',
+    loginBtn: 'Log in', signupBtn: 'Create account', guest: '👀 Try the demo, no account', teacher: '🎓 I’m a teacher',
     errLogin: 'Wrong e-mail or password.', errExists: 'An account with this e-mail already exists. Log in.', errPass: 'The password needs at least 6 characters.',
     errEmail: 'Enter a valid e-mail address.', errConfirm: 'Confirm your e-mail first (link in your inbox).', errRate: 'Too many attempts. Try again in a moment.',
     errGeneric: 'Something went wrong. Try again.', checkMail: 'Account created! Confirm your e-mail with the link we sent, then log in.',
@@ -1556,13 +1556,13 @@ const T = {
     callTooShort: s => `I heard something short but couldn’t catch it. Say a bit more, e.g. “${s}”`,
     callPickNote: 'In Portugal you answer the phone with “Estou?” (literally “I am?”) or “Sim?”.',
     capCall: n => `📞 ${n} is calling for a chat. Will you pick up?`,
-    voiceFiles: 'Narrator: recordings, European Portuguese 🇵🇹',
+    voiceFiles: 'Narrator: English 🔊',
     voiceTest: 'Voice test', voiceInfo: v => `Narrator voice: ${v}`, noVoicesAtAll: 'The phone reports no voices at all.',
     ttsFail: 'The phone didn’t play the voice. Check the volume and that silent mode is off.',
     ttsNoPt: 'No Portuguese voice on this phone. iPhone: Settings → Accessibility → Spoken Content → Voices → Portuguese (Portugal). Android: Settings → Text-to-speech → install Portuguese.',
-    installTag: 'App', installTitle: 'Scroll PT on your home screen', installBtn: '📲 Install', installHow: '📲 How to add it?',
+    installTag: 'App', installTitle: 'Scrollekcja on your home screen', installBtn: '📲 Install', installHow: '📲 How to add it?',
     installWhy: ['Opens with one tap, full screen, without the browser bar.', 'Works offline too: on the metro, on a plane.'],
-    installPanel: 'Install the app', installed: 'Installed! Look for the Scroll PT icon on your screen 📲',
+    installPanel: 'Install the app', installed: 'Installed! Look for the Scrollekcja icon on your screen 📲',
     iosSteps: ['Open this page in <b>Safari</b>.', 'Tap <b>Share</b> {share}. Can’t see it? Tap <b>⋯</b> first.', 'Scroll down the list and choose <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. The icon will appear on your screen.'],
     pcSteps: ['Open this page in <b>Chrome</b> or <b>Edge</b>.', 'Click the install icon <b>⊕</b> on the right of the address bar.', 'Confirm with <b>Install</b>.'],
     guideTitle: 'How to install the app', guideSub: 'It takes half a minute. No app store, and it’s free.', guideNow: '📲 Install now', guideOr: 'or do it yourself:', guidePc: 'Computer',
@@ -1713,7 +1713,7 @@ const isOff = id => !!(BY_ID[id] && BY_ID[id].unit.off);
 /* =========================================================
    STAN (z bezpiecznym localStorage)
    ========================================================= */
-const KEY = 'scroll-pt-v2';   // v2: nowe działy i posty ze zdaniami (stary postęp nie pasuje do planu)
+const KEY = 'scrollekcja-v2';   // v2: nowe działy i posty ze zdaniami (stary postęp nie pasuje do planu)
 const defaultLang = () => /^pl/i.test(navigator.language || '') ? 'pl' : 'en';
 const fresh = () => ({ step: 0, learned: [], mistakes: {}, saved: [], sound: true, seen: 0,
   xp: 0, combo: 0, bestCombo: 0, streak: 0, lastDay: null, today: null, todayXp: 0, rares: [], boost: 0,
@@ -1746,7 +1746,6 @@ setInterval(() => {
    (supabase/schema.sql): każdy użytkownik czyta i zapisuje wyłącznie swój wiersz.
    ========================================================= */
 const CLOUD = window.SCROLL_PT_CLOUD || { url: 'https://agvopasasigldokpiejm.supabase.co', key: 'sb_publishable_Y2_Q94dy_DJzSBwgShJJAQ_WJS-qg4O' };   // Supabase → Project Settings → API
-const GUEST_KEY = 'scroll-pt-guest';
 let sb = null, cloudUser = null, cloudTimer = null, cloudState = 'off';
 const cloudOn = () => !!(CLOUD.url && CLOUD.key && window.supabase && window.supabase.createClient);
 const loadLocal = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -1756,7 +1755,8 @@ async function cloudSaveNow() {
   clearTimeout(cloudTimer);
   if (!cloudUser || !sb) return;
   try {
-    const { error } = await sb.from('progress').upsert({ user_id: cloudUser.id, state: S, updated_at: new Date(S.updatedAt || Date.now()).toISOString() });
+    const row = await cloudRow(cloudUser);         // reszta wiersza (postęp z portugalskiej Scroll PT) zostaje nietknięta
+    const { error } = await sb.from('progress').upsert({ user_id: cloudUser.id, state: { ...((row && row.state) || {}), scrollekcja: S }, updated_at: new Date(S.updatedAt || Date.now()).toISOString() });
     if (error) throw error;
     if (cloudState === 'err') toast(t('cloudBack'));
     cloudState = 'ok';
@@ -1765,7 +1765,20 @@ async function cloudSaveNow() {
     cloudState = 'err';                         // postęp i tak jest w przeglądarce; kolejny zapis spróbuje znowu
   }
 }
+/* Scrollekcja i Scroll PT mają wspólne konta i jeden wiersz w tabeli progress. Scrollekcja trzyma swój stan
+   wyłącznie pod kluczem state.scrollekcja, żeby nigdy nie nadpisać portugalskiego postępu. */
 async function cloudLoad(user) {
+  const row = await cloudRow(user);
+  if (!row || !row.state) return null;
+  return { state: row.state.scrollekcja || fromOldApp(row.state), updated_at: row.updated_at };
+}
+/* Uczeń z pilota, który zaczął w starej appce: przejmujemy tylko naukę zdań z lekcji */
+function fromOldApp(o) {
+  const learned = (o.learned || []).filter(isClassId);
+  if (!learned.length) return null;
+  return { learned, srs: Object.fromEntries(Object.entries(o.srs || {}).filter(([id]) => isClassId(id))), use: o.use || { days: {}, total: {} }, lang: o.lang || defaultLang(), newLimit: o.newLimit == null ? 10 : o.newLimit, updatedAt: 1 };
+}
+async function cloudRow(user) {
   const { data, error } = await sb.from('progress').select('state, updated_at').eq('user_id', user.id).maybeSingle();
   if (error) throw error;
   return data;
@@ -1793,13 +1806,8 @@ async function logout() {
   await cloudSaveNow();
   try { await sb.auth.signOut(); } catch (e) {}
   cloudUser = null; storageKey = KEY;
-  try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
   S = Object.assign(fresh(), loadLocal(KEY) || {});
   feed.innerHTML = ''; showAuth('login');
-}
-function continueAsGuest() {
-  try { localStorage.setItem(GUEST_KEY, '1'); } catch (e) {}
-  hideAuth(); startFeed();
 }
 /* Inne urządzenie mogło zapisać nowszy postęp: sprawdzamy przy powrocie do aplikacji */
 document.addEventListener('visibilitychange', async () => {
@@ -1837,7 +1845,7 @@ function showAuth(mode) {
   if (pendingJoin() && joinLang === null) { joinLang = phoneLang(); S.lang = joinLang === 'pl' ? 'pl' : 'en'; paintLang(); }
   const a = document.getElementById('auth');
   a.innerHTML = `<form class="authbox" novalidate>
-      <div class="big-emoji">${pendingJoin() ? '🎓' : '🇵🇹'}</div><h2>Scroll PT</h2><p class="authsub">${pendingJoin() ? ct('joinInfo') : t('authSub')}</p>
+      <div class="big-emoji">${pendingJoin() ? '🎓' : '<img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px">'}</div><h2>Scrollekcja</h2><p class="authsub">${pendingJoin() ? ct('joinInfo') : t('authSub')}</p>
       <div class="authtabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">${t('login')}</button>
         <button type="button" data-m="signup" class="${mode === 'signup' ? 'on' : ''}">${t('signup')}</button></div>
       ${mode === 'signup' ? `<input name="nick" placeholder="${t('nick')}" maxlength="24" autocomplete="nickname">` : ''}
@@ -1846,14 +1854,14 @@ function showAuth(mode) {
       ${pendingJoin() ? `<label class="authlang">${ct('nativeQ')}<select name="native"><option value="">${ct('nativeGroup')}</option>${NATIVE.map(l => `<option value="${l}" ${l === joinLang ? 'selected' : ''}>${esc(nativeName(l))}</option>`).join('')}</select></label>` : ''}
       <div class="autherr"></div>
       <button type="submit" class="authgo">${mode === 'signup' ? t('signupBtn') : t('loginBtn')}</button>
-      ${pendingJoin() ? '' : `<button type="button" class="authguest">${t('guest')}</button>${isStandalone() ? '' : `<button type="button" class="authguest authinstall">📲 ${t('guideTitle')}</button>`}`}
+      ${pendingJoin() ? '' : `<button type="button" class="authguest">${t('guest')}</button><button type="button" class="authguest authteacher">${t('teacher')}</button>${isStandalone() ? '' : `<button type="button" class="authguest authinstall">📲 ${t('guideTitle')}</button>`}`}
     </form>`;
   a.classList.add('show');
   const f = a.querySelector('form'), err = a.querySelector('.autherr'), go = a.querySelector('.authgo');
   a.querySelectorAll('.authtabs button').forEach(b => b.onclick = () => showAuth(b.dataset.m));
   if (f.native) f.native.onchange = () => { joinLang = f.native.value; };
   if (a.querySelector('.authinstall')) a.querySelector('.authinstall').onclick = () => openInstallGuide();   // przy dołączaniu do grupy bez przycisku: na iPhonie kod z linku nie przeszedłby do zainstalowanej appki
-  if (a.querySelector('.authguest')) a.querySelector('.authguest').onclick = continueAsGuest;
+  if (a.querySelector('.authguest')) { a.querySelector('.authguest').onclick = () => { location.href = location.pathname + '?demo=klasa'; }; a.querySelector('.authteacher').onclick = () => { location.href = 'nauczyciel.html'; }; }
   f.onsubmit = async e => {
     e.preventDefault(); err.textContent = '';
     const email = f.email.value.trim(), password = f.password.value, nick = f.nick ? f.nick.value.trim() : '';
@@ -1881,7 +1889,7 @@ function hideAuth() { document.getElementById('auth').classList.remove('show'); 
    Uczeń dołącza linkiem index.html?join=KOD. Zdania z grupy stają się zwykłymi kartami
    (id "t:<uuid>"), z tym samym systemem powtórek. S.course: 'pt' = portugalski, 'class' = zdania z grupy.
    ========================================================= */
-const JOIN_KEY = 'scroll-pt-join';
+const JOIN_KEY = 'scrollekcja-join';
 const CLASS = { groups: [], items: [], lang: 'pl' };   // lang = język ojczysty ucznia: na niego są tłumaczenia zdań
 /* Lista ta sama co w nauczyciel.html; nazwy w danym języku („italiano”), żeby uczeń znalazł swój */
 const NATIVE = 'pl it es pt fr de nl uk ru cs sk hu ro bg el tr ar he hi bn zh ja ko vi th id sv no da fi hr sr sl lt lv et'.split(' ');
@@ -1890,7 +1898,7 @@ const phoneLang = () => (navigator.languages || [navigator.language || '']).map(
 let joinLang = null;                            // wybór na ekranie dołączania; '' = język grupy
 const CLASS_UNIT = { id: 'class', title: 'Od nauczyciela', titleEn: 'From your teacher', emoji: '🎓', bg: ['#14532d', '#052e16'], items: [] };
 const CLASS_AUDIO = new Map();                  // tekst zdania -> { url, lang }
-function inClass() { return S.course === 'class' && CLASS.groups.length > 0; }
+function inClass() { return true; }   // Scrollekcja: zawsze zdania z lekcji (portugalski kurs ma osobną appkę, Scroll PT)
 const isClassId = id => typeof id === 'string' && id.startsWith('t:');
 const modeOk = id => inClass() ? isClassId(id) && !!BY_ID[id] : !isClassId(id);
 const classItems = () => CLASS_UNIT.items;
@@ -1927,11 +1935,13 @@ const CLS_TXT = {
   pl: { joined: g => `Dołączono do grupy „${g}” 🎓`, nativeQ: 'Twój język ojczysty (na niego tłumaczymy zdania)', nativeGroup: 'taki jak w grupie', joinErr: 'Nie znaleziono grupy z tego linku. Poproś nauczyciela o nowy.',
         joinInfo: 'Dołączasz do grupy nauczyciela. Załóż konto albo zaloguj się, żeby zdania z lekcji trafiały do Twojego feedu. Nauczyciel widzi Twoje postępy i czas nauki tych zdań.',
         emptyT: 'Czekamy na zdania z lekcji', emptyS: 'Twój nauczyciel nie dodał jeszcze zdań. Pojawią się tutaj same, gdy tylko je wpisze.',
-        newItems: n => `Nowe zdania od nauczyciela: ${n} 🎓`, course: 'Czego się uczysz', coursePt: '🇵🇹 Portugalski' },
+        newItems: n => `Nowe zdania od nauczyciela: ${n} 🎓`,
+        noGroupT: 'Nie masz jeszcze grupy', noGroupS: 'Poproś nauczyciela o link z zaproszeniem i otwórz go na tym telefonie.' },
   en: { joined: g => `You joined “${g}” 🎓`, nativeQ: 'Your native language (we translate sentences into it)', nativeGroup: 'same as the group', joinErr: 'Group from this link not found. Ask your teacher for a new one.',
         joinInfo: 'You are joining your teacher’s group. Sign up or log in so sentences from class land in your feed. Your teacher can see your progress and the time you spend on them.',
         emptyT: 'Waiting for sentences from class', emptyS: 'Your teacher hasn’t added any sentences yet. They will show up here as soon as they do.',
-        newItems: n => `New sentences from your teacher: ${n} 🎓`, course: 'What you’re learning', coursePt: '🇵🇹 Portuguese' },
+        newItems: n => `New sentences from your teacher: ${n} 🎓`,
+        noGroupT: 'You’re not in a group yet', noGroupS: 'Ask your teacher for an invite link and open it on this phone.' },
 };
 const ct = k => CLS_TXT[S.lang][k];
 /* Zdjęcie wybrane przez nauczyciela: przyjmujemy tylko miniatury z Wikimedia Commons (adres trafia do CSS i linku) */
@@ -1984,10 +1994,9 @@ async function loadClass(user) {
     if (own) CLASS.lang = own.native_lang || own.groups.native_lang;
     if (CLASS.groups.length) { CLASS_UNIT.title = CLASS_UNIT.titleEn = CLASS.groups[0].name; await loadClassItems(); }
   } catch (e) { CLASS.groups = []; }            // bez tabel klasy (stara baza) appka działa jak dotąd
-  if (!CLASS.groups.length && S.course === 'class') S.course = 'pt';
 }
 function classEmptyCard() {
-  return { type: 'tip', unit: { emoji: '⏳', title: ct('emptyT'), text: [ct('emptyS')], bg: CLASS_UNIT.bg } };
+  return { type: 'tip', unit: { emoji: '⏳', title: ct(CLASS.groups.length ? 'emptyT' : 'noGroupT'), text: [ct(CLASS.groups.length ? 'emptyS' : 'noGroupS')], bg: CLASS_UNIT.bg } };
 }
 /* Feed w trybie klasy: powtórki na dziś, quiz co ~3 karty, nowe zdania w kolejności dodania */
 function nextClassCard() {
@@ -2012,7 +2021,7 @@ function nextClassCard() {
 }
 /* Podgląd trybu klasy bez konta: index.html?demo=klasa (osobny zapis, nie miesza się z prawdziwym postępem) */
 function startClassDemo() {
-  storageKey = 'scroll-pt-demo';
+  storageKey = 'scrollekcja-demo';
   S = Object.assign(fresh(), loadLocal(storageKey) || {}, { course: 'class' });
   CLASS.groups = [{ id: 'demo', name: 'Demo: angielski', accent: 'en-GB' }];
   CLASS_UNIT.title = CLASS_UNIT.titleEn = CLASS.groups[0].name;
@@ -2028,10 +2037,6 @@ function startClassDemo() {
   list.forEach(it => { BY_ID[it.id] = it; ALL.push(it); });
   CLASS_UNIT.items = CLASS.items = list;
   hideAuth(); startFeed();
-}
-function setCourse(course) {
-  if (S.course === course) return;
-  S.course = course; save(); startFeed();
 }
 
 /* ===== Aplikacja na ekranie telefonu (PWA) ===== */
@@ -2085,12 +2090,12 @@ async function bootstrap() {
   if (/[?&]demo=klasa/.test(location.search)) { startClassDemo(); return; }
   if (!cloudOn()) { startFeed(); return; }
   try {
-    sb = window.supabase.createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'scroll-pt-auth' } });
+    sb = window.supabase.createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'scrollekcja-auth' } });
     const { data } = await sb.auth.getSession();
     if (data && data.session) { await useAccount(data.session.user); return; }
   } catch (e) { toast(t('cloudErr')); startFeed(); return; }
   if (pendingJoin()) showAuth('signup');
-  else if (localStorage.getItem(GUEST_KEY)) startFeed(); else showAuth('login');
+  else showAuth('login');
 }
 
 
@@ -2346,9 +2351,6 @@ function openDayPanel() {
       <h2>📚 ${t('dayTitle')}</h2>
       <p>${t('dayReviews')(S.day.reviewDone, S.day.reviewTotal)}<br>${t('dayNew')(S.day.newCount, S.newLimit)}</p>
       <div class="boxes">${boxes.map((n, i) => `<div class="box"><i style="height:${Math.round(n / maxB * 60) + 4}px"></i><b>${n}</b><small>${t('boxNames')[i]}</small></div>`).join('')}</div>
-      ${CLASS.groups.length ? `<p class="lim">${ct('course')}</p><div class="limits courses">
-        <button data-course="class" class="${inClass() ? 'on' : ''}">🎓 ${esc(CLASS.groups[0].name)}</button>
-        <button data-course="pt" class="${inClass() ? '' : 'on'}">${ct('coursePt')}</button></div>` : ''}
       <p class="lim">${t('limitLabel')}</p>
       <div class="limits">${[5, 10, 20, 0].map(n => `<button data-n="${n}" class="${S.newLimit === n ? 'on' : ''}">${n || '∞'}</button>`).join('')}</div>
       <div class="acct">${cloudUser ? `👤 <b>${esc(S.nick || '')}</b> · ☁️ ${t('cloudSaved')} <button class="logoutbtn">${t('logout')}</button>`
@@ -2359,15 +2361,13 @@ function openDayPanel() {
       <p style="margin-top:18px;font-size:13px">${t('tapContinue')}</p></div>`;
   o.classList.add('show'); clearTimeout(celebrate._t);
   o.onclick = e => {
-    const cb = e.target.closest('[data-course]');
-    if (cb) { o.classList.remove('show'); setCourse(cb.dataset.course); return; }
     const lb = e.target.closest('.limits button');
     if (lb) { S.newLimit = +lb.dataset.n; save(); paintDay(); toast(t('limitSet')(S.newLimit)); o.classList.remove('show'); feed.lastElementChild && ensureBuffer(); return; }
     if (e.target.closest('.resetbtn')) { o.classList.remove('show'); doReset(); return; }
     if (e.target.closest('.voicebtn')) { testVoice(); return; }
     if (e.target.closest('.installbtn')) { o.classList.remove('show'); doInstall(); return; }
     if (e.target.closest('.logoutbtn')) { o.classList.remove('show'); logout(); return; }
-    if (e.target.closest('.loginbtn')) { o.classList.remove('show'); showAuth('login'); return; }
+    if (e.target.closest('.loginbtn')) { o.classList.remove('show'); if (sb) showAuth('login'); else location.href = location.pathname; return; }
     if (!e.target.closest('.daypanel') || e.target.closest('p')) o.classList.remove('show');
   };
 }
@@ -3212,13 +3212,13 @@ function playFile(src, rate, onend, fallback) {
 /* Diagnostyka mikrofonu na telefonie: domyślnie włączona (PWA nie ma paska adresu), dotknięcie ramki ją wyłącza,
    ?debug=mic włącza z powrotem */
 let MIC_DEBUG = true;
-try { if (/debug=mic/.test(location.search)) localStorage.removeItem('scroll-pt-micdbg'); else MIC_DEBUG = localStorage.getItem('scroll-pt-micdbg') !== '0'; } catch (e) {}
+try { if (/debug=mic/.test(location.search)) localStorage.removeItem('scrollekcja-micdbg'); else MIC_DEBUG = localStorage.getItem('scrollekcja-micdbg') !== '0'; } catch (e) {}
 function micDebug(ev, ms) {
   if (!MIC_DEBUG) return;
   let box = document.getElementById('micdbg');
   if (!box) {
     box = document.createElement('pre'); box.id = 'micdbg'; document.body.appendChild(box);
-    box.onclick = () => { MIC_DEBUG = false; box.remove(); try { localStorage.setItem('scroll-pt-micdbg', '0'); } catch (e) {} };
+    box.onclick = () => { MIC_DEBUG = false; box.remove(); try { localStorage.setItem('scrollekcja-micdbg', '0'); } catch (e) {} };
   }
   const log = (box.dataset.log || '');
   box.dataset.log = (`${(ms / 1000).toFixed(2)}s ${ev}\n` + log).slice(0, 1500);

@@ -1,7 +1,7 @@
 {
-  "name": "Scroll PT – portugalski z Portugalii",
-  "short_name": "Scroll PT",
-  "description": "Nauka portugalskiego europejskiego w formie przewijanego feedu: słówka, zdania, quizy, powtórki i filmiki.",
+  "name": "Scrollekcja: nauka między lekcjami",
+  "short_name": "Scrollekcja",
+  "description": "Zdania z lekcji angielskiego w formie przewijanego feedu: nowe zdania, quizy i powtórki.",
   "lang": "pl",
   "id": "./",
   "start_url": "./",

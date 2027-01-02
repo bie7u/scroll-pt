@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="google" content="notranslate">
 <meta name="theme-color" content="#0b1220">
-<title>Scroll · Teacher panel</title>
+<title>Scrollekcja · Teacher panel</title>
 <link rel="icon" href="icons/favicon-32.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
 <style>
@@ -93,12 +93,12 @@
 /* Panel nauczyciela: grupy, link zaproszenia, zdania dla uczniów, postęp uczniów.
    Dane: supabase/klasa.sql (reguły RLS pilnują, kto co widzi). Lektor: Edge Function "tts". */
 const CLOUD = { url: 'https://agvopasasigldokpiejm.supabase.co', key: 'sb_publishable_Y2_Q94dy_DJzSBwgShJJAQ_WJS-qg4O' };
-const sb = supabase.createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'scroll-pt-auth' } });
+const sb = supabase.createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'scrollekcja-auth' } });
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const G = { user: null, groups: [], gid: localStorage.getItem('scroll-teacher-group'), members: [], items: [], progress: {}, ttsOff: false, trOff: !('Translator' in self) };
 const group = () => G.groups.find(g => g.id === G.gid);
-const inviteLink = g => new URL('index.html?join=' + g.code, location.href).href;
+const inviteLink = g => new URL('./?join=' + g.code, location.href).href;
 /* Języki ojczyste uczniów (ta sama lista co w index.html) */
 const LANGS = 'pl it es pt fr de nl uk ru cs sk hu ro bg el tr ar he hi bn zh ja ko vi th id sv no da fi hr sr sl lt lv et'.split(' ');
 const langNames = new Intl.DisplayNames(['en'], { type: 'language' });
@@ -132,7 +132,7 @@ const ago = iso => {
 function showLogin(msg) {
   app.innerHTML = `<header><h1>🎓 Teacher panel</h1></header>
     <form class="card" id="login">
-      <h2>Log in</h2><p class="muted">Use the same account as in the Scroll app.</p>
+      <h2>Log in</h2><p class="muted">Use the same account as in the Scrollekcja app.</p>
       <label>Email</label><input name="email" type="email" autocomplete="email" required>
       <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
       <div class="err">${esc(msg || '')}</div>
@@ -181,7 +181,7 @@ async function loadGroup() {
   G.progress = {};
   if (G.members.length) {
     const { data } = await sb.from('progress').select('user_id, state, updated_at').in('user_id', G.members.map(x => x.user_id));
-    (data || []).forEach(p => { G.progress[p.user_id] = p; });
+    (data || []).forEach(p => { G.progress[p.user_id] = { ...p, state: (p.state || {}).scrollekcja || p.state }; });   // starsi uczniowie: postęp jeszcze ze starej appki
   }
   render();
   if (!G.trOff && G.items.some(it => missingLangs(it).length)) fillMissing();   // np. dołączył uczeń z nowym językiem
@@ -551,7 +551,7 @@ function studentsHtml() {
 function bindGroup(g) {
   document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteLink(g)); toast('Link copied.'); } catch (e) { toast('Select the link and copy it manually.'); } };
   const sh = document.getElementById('share');
-  if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Join my group in Scroll:', url: inviteLink(g) }).catch(() => {});
+  if (sh) sh.onclick = () => navigator.share({ title: g.name, text: 'Join my group in Scrollekcja:', url: inviteLink(g) }).catch(() => {});
   const f = document.getElementById('add');
   let picked = null;
   const pk = bindPicker(document.getElementById('pick'), null, p => { picked = p; paintPrev(); });
